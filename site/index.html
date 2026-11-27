@@ -2014,11 +2014,10 @@ const VIEWS = { dashboard:viewDashboard, veiculos:viewVeiculos, condutores:viewC
 const TITLES = { dashboard:'Dashboard', veiculos:'Veículos', condutores:'Condutores', multas:'Multas', checklists:'Checklists', uso:'Uso da frota', manutencoes:'Manutenções', custos:'Custos', alertas:'Alertas', relatorios:'Relatórios', configuracoes:'Configurações', usuarios:'Usuários e acesso' };
 
 function posPick() { const a = $('#nav-list a[aria-current]'), k = $('#nav-pick'); if (!a || !k) return; k.style.height = a.offsetHeight + 'px'; k.style.transform = `translateY(${a.offsetTop}px)`; k.style.opacity = 1; requestAnimationFrame(() => k.classList.add('on')); }
-const lumaCard = () => { const c = lumaCfg(); return `<section class="card aparencia"><h2>Luma (assistente)</h2><p class="sub" style="margin:2px 0 8px">Por padrão a Luma responde sozinha, com regras sobre os dados da frota. Para conversar com IA, publique o script Luma.gs no Google Apps Script (a chave do Gemini fica lá, nunca no site) e cole a URL abaixo. Quando a IA está ligada, um resumo dos dados da frota (placas, nomes, prazos, valores) é enviado ao Google Gemini a cada pergunta.</p>
-  <div class="form-grid"><label class="field full">URL do Apps Script (termina em /exec)<input class="plain" id="cfg-luma-url" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
-  <label class="field">Código de acesso (LUMA_TOKEN)<input class="plain" id="cfg-luma-token" value="${esc(c.token)}" autocomplete="off"></label>
-  <label class="field chk-line"><input type="checkbox" id="cfg-luma-ia"${c.ia ? ' checked' : ''}> <span>Usar IA quando a URL estiver preenchida</span></label></div>
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="luma-salvar">Salvar</button><button class="btn" data-act="luma-testar">Testar conexão</button><span id="luma-status" class="sub"></span></div></section>`; };
+const lumaCard = () => { const c = lumaCfg(), st = LUMA.ativa === true ? 'IA ligada no servidor.' : LUMA.ativa === false ? 'A IA ainda não foi ligada no servidor; a Luma usa o modo local.' : '';
+  return `<section class="card aparencia"><h2>Luma (assistente)</h2><p class="sub" style="margin:2px 0 8px">Por padrão a Luma responde sozinha, com regras sobre os dados da frota. Se o administrador cadastrou a chave do Gemini no servidor (propriedade GEMINI_API_KEY), ela passa a conversar com IA. Com a IA ligada, um resumo dos dados da frota (placas, nomes, prazos, valores) é enviado ao Google Gemini a cada pergunta. A chave nunca chega ao navegador.</p>
+  ${AUTH.real ? `<label class="field chk-line"><input type="checkbox" id="cfg-luma-ia"${c.ia ? ' checked' : ''}> <span>Usar IA quando estiver disponível no servidor</span></label>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="luma-salvar">Salvar</button><button class="btn" data-act="luma-testar">Verificar IA no servidor</button><span id="luma-status" class="sub">${esc(st)}</span></div>` : '<div class="aviso">A IA da Luma funciona com o servidor conectado. No modo demonstração ela responde só pelas regras locais.</div>'}</section>`; };
 const aparenciaCard = () => { const t = document.documentElement.classList.contains('dark') ? 'dark' : 'light'; let pf = 'auto'; try { pf = localStorage.getItem('ug-perf') || 'auto'; } catch (_) {}
   const seg = (act, cur, ops) => `<div class="seg">${ops.map(([v, l]) => `<button class="${v === cur ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</div>`;
   return `<section class="card aparencia"><h2>Aparência</h2><div class="ap-row"><div><b>Tema</b><small>Claro ou escuro. O sistema lembra a sua escolha neste navegador.</small></div>${seg('tema-set', t, [['light', 'Claro'], ['dark', 'Escuro']])}</div>
@@ -3118,7 +3117,7 @@ const LUMA_IMG = { icone:'data:image/webp;base64,UklGRsY/AABXRUJQVlA4WAoAAAAQAAA
 
 /* ----- Luma: assistente da frota (modo local por regras; IA opcional via Apps Script, sem chave no site) ----- */
 const LUMA_SUG = ['O que vence esta semana?', 'Multas com prazo acabando', 'Contratos de locação a vencer', 'Quem está em uso agora?', 'Resumo de custos'];
-const lumaCfg = () => { let u = '', t = '', on = '1'; try { u = localStorage.getItem('ug-luma-url') || ''; t = localStorage.getItem('ug-luma-token') || ''; on = localStorage.getItem('ug-luma-ia') || '1'; } catch (_) {} return { url:u, token:t, ia:on === '1' }; };
+const lumaCfg = () => { let on = '1'; try { on = localStorage.getItem('ug-luma-ia') || '1'; } catch (_) {} return { ia:on === '1' }; };
 const lk = (t, h) => `<a href="${h}">${esc(t)}</a>`;
 const lumaLista = (arr, f, vazio) => arr.length ? '<ul>' + arr.slice(0, 6).map(x => '<li>' + f(x) + '</li>').join('') + '</ul>' + (arr.length > 6 ? `<small>e mais ${arr.length - 6}…</small>` : '') : vazio;
 function lumaResumo() {
@@ -3151,14 +3150,15 @@ function lumaLocal(q) {
     return `<b>${v.length}</b> item(ns) vencido(s) e <b>${p.length}</b> vencendo em ${dias === 0 ? 'hoje' : 'até ' + dias + ' dias'}.${lumaLista(p, x => `${esc(x.titulo)} · ${esc(x.quem)}: ${x.dias === 0 ? 'hoje' : 'em ' + x.dias + ' d'}`, '<br>Nada vencendo nesse prazo.')}${v.length ? '<br>Mais urgentes já vencidos:' + lumaLista(v.reverse().slice(0, 3), x => `${esc(x.titulo)} · ${esc(x.quem)} (há ${-x.dias} d)`, '') : ''}${lk('Abrir alertas', '#alertas')}`; }
   return null;
 }
-let LUMA = { msgs:[], busy:false };
+let LUMA = { msgs:[], busy:false, ativa:null };
 function lumaDesenha() { const b = $('#luma-msgs'); if (!b) return;
   b.innerHTML = LUMA.msgs.map(m => `<div class="lm ${m.w}">${m.w === 'luma' ? `<img src="${LUMA_IMG[m.pose || 'icone']}" alt="">` : ''}<div class="lb">${m.html}</div></div>`).join('') + (LUMA.busy ? `<div class="lm luma"><img src="${LUMA_IMG.analisar}" alt=""><div class="lb"><span class="dots"><i></i><i></i><i></i></span></div></div>` : '');
   b.scrollTop = b.scrollHeight; }
 async function lumaPerguntar(q) { q = (q || '').trim().slice(0, 300); if (!q || LUMA.busy) return; LUMA.msgs.push({ w:'eu', html:esc(q) }); LUMA.busy = true; lumaDesenha();
   const c = lumaCfg(); let r = null, aviso = '';
-  if (c.ia && c.url) { try { const res = await Promise.race([fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify({ token:c.token, pergunta:q, contexto:lumaResumo() }) }), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 25000))]);
-      const j = await res.json(); if (j && j.resposta) r = { html:esc(j.resposta).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), pose:'sugestao' }; else aviso = (j && j.erro) || 'Resposta vazia da IA.'; } catch (e) { aviso = 'Não consegui falar com a IA agora.'; } }
+  if (c.ia && AUTH.real && LUMA.ativa !== false) { try { const j = await Promise.race([dbChamar('luma', { pergunta:q, contexto:lumaResumo() }), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 25000))]);
+      if (j && j.resposta) r = { html:esc(j.resposta).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), pose:'sugestao' }; else aviso = 'Resposta vazia da IA.'; }
+    catch (e) { if (e && e.codigo === 'luma' && /GEMINI_API_KEY/.test(e.message)) LUMA.ativa = false; else aviso = e && e.codigo ? e.message : 'Não consegui falar com a IA agora.'; } }
   if (!r) { await new Promise(x => setTimeout(x, 350)); const l = lumaLocal(q); r = l ? { html:l + (aviso ? `<small class="lw">${esc(aviso)} Respondi pelo modo local.</small>` : ''), pose:'otimo' } : { html:'Ainda não sei responder isso sozinha. Tente uma destas perguntas, uma placa (ex.: ' + VEH[0].placa + ') ou o nome de um condutor.' + (aviso ? `<small class="lw">${esc(aviso)}</small>` : ''), pose:'conte' }; }
   LUMA.busy = false; LUMA.msgs.push({ w:'luma', ...r }); lumaDesenha(); }
 function lumaAbrir(v) { const p = $('#luma-chat'); if (!p) return; const abre = v === undefined ? p.hidden : v; p.hidden = !abre; $('#luma-btn').classList.toggle('open', abre);
@@ -3170,9 +3170,8 @@ function lumaAbrir(v) { const p = $('#luma-chat'); if (!p) return; const abre = 
   <form id="luma-form" class="luma-form"><input id="luma-q" autocomplete="off" maxlength="300" placeholder="Pergunte sobre a frota…" aria-label="Pergunte à Luma"><button class="btn primary" type="submit" aria-label="Enviar">${ico('arrow')}</button></form></section>`; document.body.append(...d.children); })();
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
   if (k === 'luma') lumaAbrir(); else if (k === 'luma-sug') lumaPerguntar(a.dataset.q);
-  else if (k === 'luma-testar') { const c = lumaCfg(), o = $('#luma-status'); if (!c.url) { o.textContent = 'Informe a URL do Apps Script e salve.'; return; } o.textContent = 'Testando…';
-    fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify({ token:c.token, pergunta:'Responda apenas: ok', contexto:{} }) }).then(r => r.json()).then(j => { o.textContent = j.resposta ? 'Conectado: a IA respondeu.' : 'Erro: ' + (j.erro || 'sem resposta'); }).catch(() => { o.textContent = 'Não foi possível conectar. Confira a URL e a implantação do Apps Script.'; }); }
-  else if (k === 'luma-salvar') { try { localStorage.setItem('ug-luma-url', ($('#cfg-luma-url').value || '').trim()); localStorage.setItem('ug-luma-token', ($('#cfg-luma-token').value || '').trim()); localStorage.setItem('ug-luma-ia', $('#cfg-luma-ia').checked ? '1' : '0'); } catch (_) {} toast('Configuração da Luma salva neste navegador.'); } });
+  else if (k === 'luma-salvar') { try { localStorage.setItem('ug-luma-ia', $('#cfg-luma-ia').checked ? '1' : '0'); } catch (_) {} toast('Preferência da Luma salva neste navegador.'); }
+  else if (k === 'luma-testar') { const o = $('#luma-status'); o.textContent = 'Verificando…'; dbChamar('luma', { op:'status' }).then(j => { LUMA.ativa = !!j.ativa; o.textContent = j.ativa ? 'IA ligada no servidor.' : 'A IA ainda não foi ligada no servidor (falta GEMINI_API_KEY); a Luma usa o modo local.'; }).catch(err => { o.textContent = err.message; }); } });
 document.addEventListener('submit', e => { if (e.target.id === 'luma-form') { e.preventDefault(); const i = $('#luma-q'), q = i.value; i.value = ''; lumaPerguntar(q); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#luma-chat') && !$('#luma-chat').hidden && !$('#cmdk')) lumaAbrir(false); });
 

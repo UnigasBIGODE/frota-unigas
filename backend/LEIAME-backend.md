@@ -1,6 +1,6 @@
 # Backend da Gestão de Frota (Planilha Google + Drive + login)
 
-Projeto Apps Script **só da frota**. Não tem relação com o Portal NC nem com a Luma.
+Projeto Apps Script **só da frota**. Não tem relação com o Portal NC. A Luma (assistente com IA) é uma ação deste mesmo projeto.
 
 ## O que ele faz
 - **Login e perfis:** usuários na aba `DB_Usuarios` (senha com sal e hash, nunca em texto), sessão de 12 h, bloqueio de 15 min após 5 senhas erradas, troca obrigatória da senha provisória.
@@ -54,3 +54,15 @@ Em **Configurações do projeto > Propriedades do script** crie:
 - Fechar a página durante o envio de um arquivo perde esse envio (o navegador avisa).
 - Os **e-mails de alerta** diários ainda não foram portados para este backend.
 - Não edite as abas `DB_...` à mão com o sistema em uso. Backup: **Arquivo > Histórico de versões** da planilha.
+
+
+## Luma com IA (opcional, no mesmo projeto)
+
+A Luma já responde sozinha, por regras. Para ela conversar com IA:
+
+1. Crie uma chave em https://aistudio.google.com/apikey (use uma chave nova; nunca cole a chave no site, no GitHub nem em conversa).
+2. No Apps Script: Configurações do projeto → Propriedades do script → adicione `GEMINI_API_KEY` com a chave. (Opcional: `GEMINI_MODEL`, padrão `gemini-2.5-flash`.)
+3. Como o código mudou, publique uma nova versão: Implantar → Gerenciar implantações → lápis → Versão: **Nova versão** → Implantar. A URL `/exec` continua a mesma.
+4. No sistema: Configurações → Luma → "Verificar IA no servidor".
+
+Só usuários logados podem usar a IA (limite de 12 perguntas por minuto por usuário). Cada pergunta envia ao Gemini um resumo dos dados da frota; a auditoria registra apenas que houve uma pergunta, sem o texto. Sem `GEMINI_API_KEY`, a Luma continua funcionando no modo local.

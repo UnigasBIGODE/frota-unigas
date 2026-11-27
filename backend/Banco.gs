@@ -4,6 +4,8 @@
  *
  * Propriedades do script (Configurações do projeto > Propriedades do script):
  *   ADMIN_EMAIL, ADMIN_SENHA  -> usadas só pelo instalar() para criar o primeiro administrador (apague ADMIN_SENHA depois)
+ *   GEMINI_API_KEY                -> opcional: liga a Luma com IA (chave de https://aistudio.google.com/apikey). Fica SÓ aqui.
+ *   GEMINI_MODEL                  -> opcional (padrão gemini-2.5-flash)
  *   DRIVE_FOLDER_ID           -> opcional; se vazio, cria a pasta "Frota Unigás - Documentos"
  */
 var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG'];
@@ -102,6 +104,7 @@ function doPost(e) {
     if (a === 'baixar') return saida_(baixar_(u, req));
     if (a === 'usuarios') return saida_(admUsuarios_(u, req));
     if (a === 'auditoria') return saida_(admAuditoria_(u, req));
+    if (a === 'luma') return saida_(luma_(u, req));
     return saida_(falha_('Ação desconhecida.'));
   } catch (err) { return saida_(falha_('Erro no servidor: ' + String(err).slice(0, 200))); }
 }
@@ -275,4 +278,36 @@ function admAuditoria_(u, req) {
   var sh = SpreadsheetApp.getActive().getSheetByName(ABA_AUD), n = sh.getLastRow() - 1, lim = Math.min(Number(req.limite) || 100, 300), ini = Math.max(0, n - lim);
   var rows = n > 0 ? sh.getRange(ini + 2, 1, n - ini, 4).getValues() : [];
   return { ok: true, registros: rows.reverse().map(function (r) { return { quando: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), usuario: r[1], acao: r[2], detalhe: r[3] }; }) };
+}
+
+
+/* ---------- Luma (assistente com IA) ----------
+ * Só para quem está logado. A chave do Gemini fica nas propriedades do script e nunca vai ao navegador.
+ * Sem GEMINI_API_KEY a ação responde "ativa: false" e o site usa a Luma local (por regras). */
+function luma_(u, req) {
+  var p = PropertiesService.getScriptProperties(), key = p.getProperty('GEMINI_API_KEY');
+  if (req.op === 'status') return { ok: true, ativa: !!key };
+  if (!key) return falha_('A IA da Luma não está ligada no servidor (falta a propriedade GEMINI_API_KEY).', 'luma');
+  var pergunta = String(req.pergunta || '').slice(0, 400);
+  if (!pergunta) return falha_('Pergunta vazia.');
+  var cache = CacheService.getScriptCache(), ck = 'luma_' + u.id, n = Number(cache.get(ck) || 0);
+  if (n >= 12) return falha_('Muitas perguntas seguidas. Tente em instantes.', 'luma');
+  cache.put(ck, String(n + 1), 60);
+  var contexto = JSON.stringify(req.contexto || {}).slice(0, 24000);
+  var sistema = 'Você é a Luma, assistente de gestão de frota da Unigás (aquecimento a gás). ' +
+    'Responda em português do Brasil, de forma curta, objetiva e profissional, sem emojis. ' +
+    'Use SOMENTE os dados do contexto JSON; se a resposta não estiver nele, diga que não encontrou. ' +
+    'Datas no formato dd/mm/aaaa e valores em reais. Use listas curtas quando ajudar. Não invente placas, nomes ou valores.';
+  var modelo = p.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
+  var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] },
+      contents: [{ role: 'user', parts: [{ text: 'Contexto (JSON):\n' + contexto + '\n\nPergunta: ' + pergunta }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 700 } })
+  });
+  var j = JSON.parse(resp.getContentText());
+  if (resp.getResponseCode() !== 200) return falha_('Gemini: ' + String((j.error && j.error.message) || resp.getResponseCode()).slice(0, 160));
+  var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+  auditar_(u.email, 'luma', 'pergunta de ' + pergunta.length + ' caracteres');
+  return { ok: true, resposta: t ? t.map(function (x) { return x.text || ''; }).join('').trim() : '' };
 }

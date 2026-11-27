@@ -5,7 +5,7 @@
  * Propriedades do script (Configurações do projeto > Propriedades do script):
  *   ADMIN_EMAIL, ADMIN_SENHA  -> usadas só pelo instalar() para criar o primeiro administrador (apague ADMIN_SENHA depois)
  *   GEMINI_API_KEY                -> opcional: liga a Luma com IA (chave de https://aistudio.google.com/apikey). Fica SÓ aqui.
- *   GEMINI_MODEL                  -> opcional (padrão gemini-2.5-flash)
+ *   GEMINI_MODEL                  -> opcional (padrão gemini-3.8-flash)
  *   DRIVE_FOLDER_ID           -> opcional; se vazio, cria a pasta "Frota Unigás - Documentos"
  */
 var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG'];
@@ -304,7 +304,7 @@ function luma_(u, req) {
     'Responda em português do Brasil, de forma curta, objetiva e profissional, sem emojis. ' +
     'Use SOMENTE os dados do contexto JSON; se a resposta não estiver nele, diga que não encontrou. ' +
     'Datas no formato dd/mm/aaaa e valores em reais. Use listas curtas quando ajudar. Não invente placas, nomes ou valores.';
-  var modelo = p.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
+  var modelo = p.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
   var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
     payload: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] },

@@ -61,7 +61,7 @@ Em **Configurações do projeto > Propriedades do script** crie:
 A Luma já responde sozinha, por regras. Para ela conversar com IA:
 
 1. Crie uma chave em https://aistudio.google.com/apikey (use uma chave nova; nunca cole a chave no site, no GitHub nem em conversa).
-2. No Apps Script: Configurações do projeto → Propriedades do script → adicione `GEMINI_API_KEY` com a chave. (Opcional: `GEMINI_MODEL`, padrão `gemini-2.5-flash`.)
+2. No Apps Script: Configurações do projeto → Propriedades do script → adicione `GEMINI_API_KEY` com a chave. (Opcional: `GEMINI_MODEL`, padrão `gemini-3.8-flash`.)
 3. No arquivo `appsscript.json` (Configurações do projeto → marque "Mostrar arquivo de manifesto appsscript.json"), confira se a lista `oauthScopes` inclui `https://www.googleapis.com/auth/script.external_request`; sem ele a IA dá erro de permissão. Depois, no editor, escolha a função `instalar`, clique em Executar e **autorize** as novas permissões.
 4. Como o código mudou, publique uma nova versão: Implantar → Gerenciar implantações → lápis → Versão: **Nova versão** → Implantar. A URL `/exec` continua a mesma.
 5. No sistema: Configurações → Luma → "Verificar IA no servidor".

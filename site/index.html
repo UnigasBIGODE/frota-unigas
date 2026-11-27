@@ -825,8 +825,8 @@ h1,h2,h3{letter-spacing:-.011em;font-weight:650}
 html.dark .btn.primary{background:#fff;border-color:#fff;color:#0B0B0D}html.dark .btn.primary:hover{background:#fff;border-color:#fff}
 .btn{font-weight:500}
 /* ===== Tela de entrada (igual à TelaPublica do portal de NCs) ===== */
-.lg{position:fixed;inset:0;z-index:200;display:grid;grid-template-columns:1.05fr 1fr;background:#F5F6F8;color:#111318;overflow:auto;font-family:'Inter','Manrope',system-ui,sans-serif;font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;color-scheme:light}
-.lg[hidden]{display:none}.lg *{box-sizing:border-box}
+#login{position:fixed;inset:0;z-index:200;display:grid;grid-template-columns:1.05fr 1fr;background:#F5F6F8;color:#111318;overflow:auto;font-family:'Inter','Manrope',system-ui,sans-serif;font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;color-scheme:light}
+#login[hidden]{display:none}#login *{box-sizing:border-box}
 .lg-aside{position:relative;overflow:hidden;border-right:1px solid #E6E8EC;background:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:48px}
 .lg-blob{position:absolute;border-radius:50%;pointer-events:none}
 .lg-blob.a{left:-96px;top:-96px;width:420px;height:420px;background:rgb(227 6 19/10%);filter:blur(90px)}
@@ -871,7 +871,7 @@ html.dark .btn.primary{background:#fff;border-color:#fff;color:#0B0B0D}html.dark
 .lg-bt{position:relative;display:inline-flex;align-items:center;gap:8px}.lg-check{width:20px;height:20px;animation:nc-scale-in .3s cubic-bezier(.34,1.56,.64,1) both}
 .lg-extra{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .lg-link{background:none;border:0;padding:2px;font:inherit;font-size:13px;color:#666C7A;cursor:pointer;text-underline-offset:4px}.lg-link:hover{color:#111318;text-decoration:underline}
-@media (max-width:1023px){.lg{grid-template-columns:1fr}.lg-aside{display:none}.lg-blob.c{display:block}.lg-mlogo{display:block;height:64px;width:auto;margin:0 auto 32px}.lg-mfoot{display:block;margin:24px 0 0;text-align:center;font-size:12px;color:#666C7A}}
+@media (max-width:1023px){#login{grid-template-columns:1fr}.lg-aside{display:none}.lg-blob.c{display:block}.lg-mlogo{display:block;height:64px;width:auto;margin:0 auto 32px}.lg-mfoot{display:block;margin:24px 0 0;text-align:center;font-size:12px;color:#666C7A}}
 @media (max-width:640px){.lg-card{padding:28px}}
 #abertura>*{width:100%;height:100%}
 @media (prefers-reduced-motion:reduce){#abertura{display:none}}
@@ -919,7 +919,7 @@ html.dark table.rt tbody tr[data-go]:hover{background:linear-gradient(90deg,rgb(
     <main id="page" tabindex="-1"></main>
   </div>
 </div>
-<div id="login" class="lg" hidden>
+<div id="login" hidden>
   <aside class="lg-aside" aria-hidden="true">
     <div class="lg-blob a anim-float-a"></div><div class="lg-blob b anim-float-b"></div><div class="lg-dots"></div>
     <img class="lg-alogo anim-fade-in" src="./logo-light.png" alt="">
@@ -1991,7 +1991,7 @@ function viewFichaCondutor(id) {
   const html = `<a class="back" href="#condutores">${ico('back')}Voltar para condutores</a>
   <section class="card"><div class="ficha-head"><span class="avatar lg">${initials(c.nome)}</span><div class="id"><h1>${esc(c.nome)}</h1><div>${sp(c.status)}</div></div>
     <div class="actions">${expBtns('condutor-ficha', c.id)}<button class="btn" data-act="edit-cond" data-id="${c.id}">Editar cadastro</button><button class="btn primary" data-act="doc-add" data-dono="condutor" data-ref="${c.id}">${ico('plus')}Adicionar documento</button></div></div>
-    <dl class="meta"><div><dt>Matrícula</dt><dd>${c.matricula}</dd></div><div><dt>CPF</dt><dd class="num">${c.cpf}</dd></div><div><dt>Cargo</dt><dd>${esc(c.cargo)}</dd></div><div><dt>Filial</dt><dd>${esc(c.filial)}</dd></div><div><dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd></div>
+    <dl class="meta"><div><dt>Matrícula</dt><dd>${c.matricula}</dd></div><div><dt>CPF</dt><dd class="num">${c.cpf}</dd></div><div><dt>Cargo</dt><dd>${esc(c.cargo)}</dd></div><div><dt>${c.cidade && !c.filial ? 'Cidade' : 'Filial'}</dt><dd>${esc(c.filial || c.cidade || '—')}</dd></div><div><dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd></div>
     <div><dt>Veículo atual</dt><dd>${veic.length ? veic.map(v => vLink(v.placa)).join(' ') : '—'}</dd></div></dl></section>
   <section class="card health"><div>${ring(pts / 20 * 100, `var(--${pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok'})`, 104, pts + '<small>de 20 pts</small>')}</div><div><h2>Pontuação da CNH</h2><p class="sub">Pontos nos últimos 12 meses. ${pts >= 20 ? 'Limite atingido: risco de suspensão.' : pts >= 14 ? 'Próximo do limite de 20 pontos.' : 'Dentro do limite.'}</p>
     <div class="hb"><div><span>Pontuação<b>${pts} / 20</b></span>${barra(pts / 20 * 100, pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok')}</div><div><span>CNH ${c.cnhCat}<b>${fmt(cnhV)}</b></span>${barra(Math.max(5, Math.min(100, diffDays(cnhV) / 365 * 100)), nc.cls === 'ok' ? 'ok' : nc.cls === 'crit' ? 'crit' : 'warn')}</div>

@@ -3037,7 +3037,7 @@ document.addEventListener('submit', e => { if (e.target.id === 'luma-form') { e.
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#luma-chat') && !$('#luma-chat').hidden && !$('#cmdk')) lumaAbrir(false); });
 
 /* ----- acesso (login e perfis) e banco de dados: Google Sheets + Drive via Apps Script próprio da frota ----- */
-const API_URL_PADRAO = '';   // opcional: cole aqui a URL /exec do seu Apps Script para os usuários não precisarem digitar
+const API_URL_PADRAO = 'https://script.google.com/macros/s/AKfycby7VyGv57b-QAJnh53SbTyGokwDvjbjq9q0NsURsi9vwcj1DV5jAVm7_WUO1EYKCmq5ew/exec';   // opcional: cole aqui a URL /exec do seu Apps Script para os usuários não precisarem digitar
 const DBT = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG'];
 const TODAS_FILIAIS = FILIAIS.slice();
 const AUTH = { real:false, demo:false, usuario:null, token:'', lembrar:true, expirou:false, idAnterior:null };

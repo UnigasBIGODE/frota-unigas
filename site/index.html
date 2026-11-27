@@ -883,6 +883,7 @@ html.dark .btn.primary{background:#fff;border-color:#fff;color:#0B0B0D}html.dark
 @keyframes nc-barra{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .nav,.nav *,.top,.top *{font-style:normal}
 .nimbus-toggle{flex:none}
+.fil,.fil-banner{display:none!important}
 
 @keyframes nc-avatar{from{transform:scale(0) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes nc-sino{0%,10.1%,100%{transform:rotate(0)}2%{transform:rotate(-14deg)}4%{transform:rotate(12deg)}6%{transform:rotate(-8deg)}8%{transform:rotate(6deg)}}
@@ -3483,7 +3484,7 @@ let IMP = null;
 function modalImportar() {
   openModal(`<h2>Importar veículos da planilha</h2><p class="sub">Envie o arquivo .xlsx com as abas <b>LOCADOS</b> e <b>PRÓPRIOS</b> (colunas PLACA, MARCA, MODELO, ANO FABRICAÇÃO/ANO MODELO, CHASSI, RENAVAM, COMBUSTÍVEL, VALOR LOCAÇÃO e OBS). A leitura é feita no seu navegador. Placas que já existem no sistema são ignoradas.</p>
   <form data-lf="import"><div class="form-grid"><label class="field full">Arquivo (.xlsx)<input class="plain" type="file" name="arq" accept=".xlsx"></label>
-  <label class="field full">Filial dos veículos<select name="filial">${FILIAIS.map(f => `<option>${esc(f)}</option>`).join('')}</select><small>A planilha não informa a filial: todos entram nesta. Cada veículo pode ser ajustado depois na ficha.</small></label></div>
+</div>
   <div id="imp-prev"></div><div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn" type="submit" id="imp-ler">Ler planilha</button><button type="button" class="btn primary" id="imp-ok" data-act="import-ok" hidden>Importar</button></div></form>`);
   IMP = null;
 }
@@ -3491,7 +3492,7 @@ document.addEventListener('submit', e => { const f = e.target; if (!(f instanceo
   const er = $('#f-err'), arq = f.elements.arq.files[0]; er.textContent = ''; if (!arq) { er.textContent = 'Escolha o arquivo .xlsx.'; return; }
   if (!/\.xlsx$/i.test(arq.name)) { er.textContent = 'Use um arquivo .xlsx (Excel).'; return; }
   $('#imp-prev').innerHTML = '<p class="sub">Lendo a planilha…</p>';
-  arq.arrayBuffer().then(xlsxLer).then(wb => { const r = impInterpretar(wb, f.elements.filial.value); IMP = r;
+  arq.arrayBuffer().then(xlsxLer).then(wb => { const r = impInterpretar(wb, (AUTH.usuario && !(AUTH.usuario.filiais || []).includes('*') && FILIAIS[0]) || ''); IMP = r;
     if (!r.abas.length) { $('#imp-prev').innerHTML = ''; er.textContent = 'Não encontrei abas com as colunas PLACA, MARCA e MODELO.'; return; }
     const av = r.avisos, lin = [];
     if (av.semChassi) lin.push(`${av.semChassi} sem chassi/renavam`); if (av.semAno) lin.push(`${av.semAno} sem ano`); if (av.semComb) lin.push(`${av.semComb} sem combustível`);

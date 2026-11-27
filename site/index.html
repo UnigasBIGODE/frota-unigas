@@ -1471,7 +1471,7 @@ const DEFAULT_ACTION = (t, act, rot) => `<button class="btn primary" data-act="$
 
 const viewVeiculos = () => listView({
   id:'veiculos', title:'Veículos', sub:'Cadastro de toda a frota. Selecione uma linha para abrir a ficha completa.',
-  actions:expBtns('veiculos') + `<button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
+  actions:expBtns('veiculos') + `<button class="btn" data-act="import-veic">${ico('file')}Importar planilha</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
   defaults:{ q:'', status:'Todos', filial:'Todos', doc:'Todos', posse:'Todos', ctr:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou condutor' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Em manutenção', 'Reserva', 'Inativo'] },
@@ -3046,7 +3046,7 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const ACT_TAB = { 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
 const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
@@ -3277,6 +3277,80 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act]
 document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('form[data-form]'); if (!f) return; const t = FORM_TAB[f.dataset.form]; if (t && AUTH.usuario && !podeEscrever(t)) { e.preventDefault(); e.stopImmediatePropagation(); toast('O seu perfil não permite esta ação.'); } }, true);
 ['click', 'change', 'input', 'submit'].forEach(ev => document.addEventListener(ev, () => { if (DB.pronto) dbAgendar(); }));
 window.addEventListener('beforeunload', e => { if (!DB.saindo && DB.pronto && (DB.envios || DB.salvando || dbPendentes().length)) { e.preventDefault(); e.returnValue = ''; } });
+/* ----- importação de veículos a partir da planilha (.xlsx), lida no próprio navegador ----- */
+async function xlsxLer(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Arquivo inválido: não é um .xlsx.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const ents = {};
+  for (let i = 0; i < n; i++) { if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Arquivo .xlsx corrompido.');
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    ents[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { m:dv.getUint16(p + 10, true), cs:dv.getUint32(p + 20, true), lho:dv.getUint32(p + 42, true) }; p += 46 + nl + el + cl; }
+  const ler = async nome => { const t = ents[nome]; if (!t) return null; const ln = dv.getUint16(t.lho + 26, true), le = dv.getUint16(t.lho + 28, true), ini = t.lho + 30 + ln + le, d = u8.subarray(ini, ini + t.cs);
+    if (t.m === 0) return td.decode(d); if (t.m !== 8) throw new Error('Compressão do .xlsx não suportada.');
+    return td.decode(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); };
+  const xml = async nome => { const t = await ler(nome); return t ? new DOMParser().parseFromString(t, 'text/xml') : null; };
+  const wbk = await xml('xl/workbook.xml'), rels = await xml('xl/_rels/workbook.xml.rels'); if (!wbk || !rels) throw new Error('Planilha sem abas legíveis.');
+  const alvo = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { alvo[r.getAttribute('Id')] = r.getAttribute('Target'); });
+  const ss = []; const sx = await xml('xl/sharedStrings.xml'); if (sx) [...sx.getElementsByTagName('si')].forEach(si => ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join('')));
+  const col = r => { let c = 0; for (const ch of r.replace(/\d+/g, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  const out = {};
+  for (const sh of [...wbk.getElementsByTagName('sheet')]) {
+    let t = alvo[sh.getAttribute('r:id')] || alvo[sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')]; if (!t) continue; t = t.replace(/^\/?(xl\/)?/, 'xl/');
+    const doc = await xml(t); if (!doc) continue; const rows = [];
+    [...doc.getElementsByTagName('row')].forEach(r => { const lin = []; [...r.getElementsByTagName('c')].forEach(c => { const k = col(c.getAttribute('r') || 'A1'), ty = c.getAttribute('t'); let v = '';
+      if (ty === 'inlineStr') v = [...c.getElementsByTagName('t')].map(x => x.textContent).join(''); else { const ve = c.getElementsByTagName('v')[0]; v = ve ? ve.textContent : ''; if (ty === 's') v = ss[+v] ?? ''; }
+      lin[k] = v; }); const ri = +r.getAttribute('r') - 1; rows[isFinite(ri) ? ri : rows.length] = lin; });
+    out[sh.getAttribute('name')] = Array.from(rows, r => r || []); }
+  return out;
+}
+const impCombustivel = s => { const t = norm(s || ''); return !t ? '—' : /alcool|etanol|flex/.test(t) ? 'Flex' : /diesel/.test(t) ? 'Diesel' : /gasolina/.test(t) ? 'Gasolina' : /eletr/.test(t) ? 'Elétrico' : String(s).trim(); };
+const impTipo = m => { const t = norm(m || ''); return /express|master|daily|fiorino|ducato|transit|sprinter/.test(t) ? 'Furgão' : /strada|saveiro|montana|toro|hilux|s10|ranger|oroch|amarok/.test(t) ? 'Picape' : /onix|gol|uno|mobi|argo|polo|kwid|sportage|soul|hb20|cronos|virtus|prisma|celta/.test(t) ? 'Passeio' : 'Utilitário leve'; };
+const impTitulo = s => String(s || '').trim().toLowerCase().replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase());
+function impBrl(s) { const t = String(s ?? '').replace(/[^\d,.-]/g, ''); if (!t) return 0; const n = t.includes(',') ? parseFloat(t.replace(/\./g, '').replace(',', '.')) : parseFloat(t); return isFinite(n) ? n : 0; }
+function impInterpretar(wb, filial) {
+  const ok = [], ja = [], invalidas = [], vistos = new Set(), abas = [], avisos = { semChassi:0, semAno:0, semComb:0 };
+  Object.keys(wb).forEach(nome => { const rows = wb[nome]; if (!rows.length) return; const cab = (rows[0] || []).map(h => norm(h || '').replace(/\s+/g, ' ').trim()), ix = f => cab.findIndex(f);
+    const I = { placa:ix(h => h.startsWith('placa')), marca:ix(h => h.startsWith('marca')), modelo:ix(h => h.startsWith('modelo')), ano:ix(h => h.startsWith('ano')), chassi:ix(h => h.startsWith('chassi')), renavam:ix(h => h.startsWith('renavam')), comb:ix(h => h.startsWith('combust')), loc:ix(h => /valor.*loca|loca.*valor/.test(h)), obs:ix(h => h.startsWith('obs')) };
+    if (I.placa < 0 || I.marca < 0 || I.modelo < 0) return;
+    const alugado = /locad|alugad/.test(norm(nome)) || (!/propri/.test(norm(nome)) && I.loc >= 0); let n = 0;
+    rows.slice(1).forEach((r, k) => { const bruta = String(r[I.placa] ?? '').trim(); if (!bruta) return; const placa = bruta.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(placa)) { invalidas.push(`${nome}, linha ${k + 2}: placa “${bruta}” inválida`); return; }
+      if (vistos.has(placa)) { invalidas.push(`${nome}, linha ${k + 2}: placa ${placa} repetida na planilha`); return; } vistos.add(placa);
+      if (vehBy(placa)) { ja.push(placa); return; }
+      const val = k2 => k2 >= 0 ? String(r[k2] ?? '').trim() : '', anos = val(I.ano).match(/\d{4}/g) || [], obs = val(I.obs), chassi = val(I.chassi).toUpperCase(), renavam = val(I.renavam), modelo = val(I.modelo);
+      if (!chassi) avisos.semChassi++; if (!anos.length) avisos.semAno++; if (!val(I.comb)) avisos.semComb++;
+      const v = { placa, marca:impTitulo(val(I.marca)), modelo, tipo:impTipo(modelo), comb:impCombustivel(val(I.comb)), ano:anos.length ? +anos[anos.length - 1] : '', anoFab:anos.length ? +anos[0] : '', cor:'—', filial, cc:'—', km:0,
+        status:/reserva/i.test(obs) ? 'Reserva' : 'Ativo', renavam:renavam || '—', chassi:chassi || '—', condutorId:null, obs:obs || '', posse:alugado ? 'Alugado' : 'Próprio' };
+      if (alugado) { v.locadora = 'A informar'; v.locacao = I.loc >= 0 ? impBrl(r[I.loc]) : 0; v.locIni = null; v.locFim = null; }
+      ok.push(v); n++; });
+    abas.push([nome, alugado ? 'Alugados' : 'Próprios', n]); });
+  return { ok, ja, invalidas, abas, avisos };
+}
+let IMP = null;
+function modalImportar() {
+  openModal(`<h2>Importar veículos da planilha</h2><p class="sub">Envie o arquivo .xlsx com as abas <b>LOCADOS</b> e <b>PRÓPRIOS</b> (colunas PLACA, MARCA, MODELO, ANO FABRICAÇÃO/ANO MODELO, CHASSI, RENAVAM, COMBUSTÍVEL, VALOR LOCAÇÃO e OBS). A leitura é feita no seu navegador. Placas que já existem no sistema são ignoradas.</p>
+  <form data-lf="import"><div class="form-grid"><label class="field full">Arquivo (.xlsx)<input class="plain" type="file" name="arq" accept=".xlsx"></label>
+  <label class="field full">Filial dos veículos<select name="filial">${FILIAIS.map(f => `<option>${esc(f)}</option>`).join('')}</select><small>A planilha não informa a filial: todos entram nesta. Cada veículo pode ser ajustado depois na ficha.</small></label></div>
+  <div id="imp-prev"></div><div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn" type="submit" id="imp-ler">Ler planilha</button><button type="button" class="btn primary" id="imp-ok" data-act="import-ok" hidden>Importar</button></div></form>`);
+  IMP = null;
+}
+document.addEventListener('submit', e => { const f = e.target; if (!(f instanceof HTMLFormElement) || f.dataset.lf !== 'import') return; e.preventDefault();
+  const er = $('#f-err'), arq = f.elements.arq.files[0]; er.textContent = ''; if (!arq) { er.textContent = 'Escolha o arquivo .xlsx.'; return; }
+  if (!/\.xlsx$/i.test(arq.name)) { er.textContent = 'Use um arquivo .xlsx (Excel).'; return; }
+  $('#imp-prev').innerHTML = '<p class="sub">Lendo a planilha…</p>';
+  arq.arrayBuffer().then(xlsxLer).then(wb => { const r = impInterpretar(wb, f.elements.filial.value); IMP = r;
+    if (!r.abas.length) { $('#imp-prev').innerHTML = ''; er.textContent = 'Não encontrei abas com as colunas PLACA, MARCA e MODELO.'; return; }
+    const av = r.avisos, lin = [];
+    if (av.semChassi) lin.push(`${av.semChassi} sem chassi/renavam`); if (av.semAno) lin.push(`${av.semAno} sem ano`); if (av.semComb) lin.push(`${av.semComb} sem combustível`);
+    $('#imp-prev').innerHTML = `<div class="aviso"><b>${r.ok.length} veículo${r.ok.length === 1 ? '' : 's'} para importar</b>${r.abas.map(a => `<br>${esc(a[0])} (${a[1]}): ${a[2]}`).join('')}
+      ${r.ja.length ? `<br>${r.ja.length} já existem no sistema e serão ignorados.` : ''}${r.invalidas.length ? `<br>${r.invalidas.length} linha${r.invalidas.length === 1 ? '' : 's'} com problema: ${esc(r.invalidas.slice(0, 3).join('; '))}${r.invalidas.length > 3 ? '…' : ''}` : ''}${lin.length ? `<br>Campos em branco na planilha: ${lin.join(', ')} (ficam “—” até você completar).` : ''}
+      <br><small>Quilometragem entra como 0, e os alugados com locadora “A informar” e sem datas de contrato: complete nas fichas.</small></div>`;
+    $('#imp-ok').hidden = !r.ok.length; $('#imp-ok').textContent = `Importar ${r.ok.length} veículo${r.ok.length === 1 ? '' : 's'}`; })
+    .catch(x => { $('#imp-prev').innerHTML = ''; er.textContent = 'Não consegui ler o arquivo: ' + x.message; }); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'import-veic') modalImportar();
+  else if (a.dataset.act === 'import-ok' && IMP && IMP.ok.length) { const n = IMP.ok.length; VEH.push(...IMP.ok); IMP = null; closeModal(); toast(`${n} veículo${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}.`); location.hash = '#veiculos'; render(); } });
 /* ----- busca rápida (Ctrl+K), painel do sino, barra de rota e aviso de erro nos formulários ----- */
 const CMD_ACOES = [['Registrar saída de veículo', 'uso-saida', 'road'], ['Registrar multa', 'multa-novo', 'fine'], ['Novo checklist', 'ck-novo', 'check'], ['Nova manutenção', 'man-novo', 'wrench'], ['Registrar ocorrência', 'oc-novo', 'tri'], ['Novo veículo', 'novo-veiculo', 'plus'], ['Novo condutor', 'novo-condutor', 'plus']];
 let CMD = { i:0, itens:[] };

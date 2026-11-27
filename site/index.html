@@ -2127,9 +2127,9 @@ function modalCondutor() {
    ===================================================================== */
 const ARQ = {}; let arqSeq = 1, ckSeq = 1, ocSeq = 1;
 function filesOf(form, name) { const el = form.elements[name]; return el && el.files ? [...el.files].filter(f => f && f.name) : []; }
-function registrarArquivos(files) {
+function registrarArquivos(files, ctx) {
   return files.map(f => { const id = 'a' + Date.now().toString(36) + (arqSeq++); let url = ''; try { url = URL.createObjectURL(f); } catch (_) {}
-    ARQ[id] = { name:f.name, type:f.type || '', size:f.size || 0, url }; dbEnviarArquivo(id, f); return id; });
+    ARQ[id] = { name:f.name, type:f.type || '', size:f.size || 0, url }; dbEnviarArquivo(id, f, ctx); return id; });
 }
 const arqBtn = (id, name, rot) => `<button class="btn sm" data-act="arq" data-id="${id || ''}" data-name="${esc(name || '')}">${ico('file')}${rot || 'Abrir'}</button>`;
 function abrirArquivo(id, name) {
@@ -2427,7 +2427,7 @@ function salvarExtra(f, d) {
     const itens = CHK_ITENS.filter((_, i) => d['it' + i] === 'n');
     if (itens.length && !(d.obs || '').trim() && !itens.every(it => (d['nt' + CHK_ITENS.indexOf(it)] || '').trim())) { err.textContent = 'Descreva o que não atende: preencha a nota de cada item ou as observações gerais.'; return true; }
     if (itens.length && !filesOf(f, 'fotos').length) { err.textContent = 'Anexe ao menos uma foto: há item que não atende.'; return true; }
-    const anexos = registrarArquivos(filesOf(f, 'fotos'));
+    const anexos = registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Checklists' });
     CHECK.unshift({ id:'k' + nid(CHECK.length + HID.CHECK.length + 100 + ckSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo:d.tipo, resultado:ckResultado(itens), itens, na:CHK_ITENS.filter((_, i) => d['it' + i] === 'na'), notas:Object.fromEntries(itens.map(it => [it, (d['nt' + CHK_ITENS.indexOf(it)] || '').trim()]).filter(x => x[1])), hora:d.hora || '', comb:d.comb || '', km, obs:(d.obs || '').trim(), anexos });
     if (PEND_USO && PEND_USO.placa === d.placa && PEND_USO.tipo === d.tipo) { const u = USO.find(x => x.id === PEND_USO.id); if (u) u[d.tipo === 'Saída' ? 'ckSaida' : 'ckRet'] = CHECK[0].id; }
     subirKm(d.placa, km);
@@ -2469,7 +2469,7 @@ function salvarExtra(f, d) {
     const m = MULTAS.find(x => x.id === f.dataset.id), pago = d.pago ? paraDia(d.pago) : null;
     if (!pago || pago > hoje) { err.textContent = 'Informe a data do pagamento (não futura).'; return true; }
     if (pago < m.data) { err.textContent = 'O pagamento não pode ser anterior à data da infração.'; return true; }
-    const arq = registrarArquivos(filesOf(f, 'arq')); m.status = 'Paga'; m.pagoEm = pago; if (arq[0]) m.compId = arq[0];
+    const arq = registrarArquivos(filesOf(f, 'arq'), { placa:m.placa, cat:'Multas' }); m.status = 'Paga'; m.pagoEm = pago; if (arq[0]) m.compId = arq[0];
     closeModal(); toast(arq[0] ? `Multa ${m.id} paga, com comprovante anexado.` : `Multa ${m.id} marcada como paga.`); render(); return true;
   }
   if (fm === 'multa-ger') {
@@ -2500,7 +2500,7 @@ function salvarExtra(f, d) {
     if (nt && (nt > hoje || nt < data)) { err.textContent = 'A notificação deve ficar entre a data da infração e hoje.'; return true; }
     if (pz && !nt) { err.textContent = 'Informe a data da notificação para definir o prazo.'; return true; }
     if (pz && pz < nt) { err.textContent = 'O prazo não pode ser anterior à notificação.'; return true; }
-    const arq = registrarArquivos(filesOf(f, 'arq')), comp = paga ? registrarArquivos(filesOf(f, 'comp')) : [];
+    const arq = registrarArquivos(filesOf(f, 'arq'), { placa:d.placa, cat:'Multas' }), comp = paga ? registrarArquivos(filesOf(f, 'comp'), { placa:d.placa, cat:'Multas' }) : [];
     MULTAS.unshift({ notif:nt, prazo:nt ? (pz || new Date(nt.getTime() + 30 * DAY)) : null, indicadoEm:null, recursoEm:null, locNotif:null, id:ait, placa:d.placa, condutorId:d.condutorId, data, infracao:inf, pontos, valor, local:(d.local || '').trim() || '—', status:d.status, arqId:arq[0] || null, compId:comp[0] || null, ...(paga ? { pagoEm:pago } : {}) });
     closeModal(); toast(`Multa ${ait} registrada${paga ? (comp[0] ? ', com comprovante de pagamento.' : ' como paga.') : '.'}`); render(); return true;
   }
@@ -2522,7 +2522,7 @@ function salvarExtra(f, d) {
       if (!data || data > hoje) { err.textContent = 'Informe a data realizada (não futura).'; return true; }
       if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
       if (!isFinite(custo) || custo < 0) { err.textContent = 'Informe o custo final.'; return true; }
-      const arq = registrarArquivos(filesOf(f, 'arq'));
+      const arq = registrarArquivos(filesOf(f, 'arq'), { placa:m.placa, cat:'Manutenções' });
       m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
       if (v.status === 'Em manutenção' && !MANUT.some(x => x !== m && x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo';
       toast('Manutenção concluída. Os alertas dela serão encerrados na próxima verificação.');
@@ -2539,7 +2539,7 @@ function salvarExtra(f, d) {
     if (!tipo) { err.textContent = 'Informe o tipo da ocorrência.'; return true; }
     if (!(d.desc || '').trim()) { err.textContent = 'Descreva o que aconteceu.'; return true; }
     if (!d.condutorId) { err.textContent = 'Escolha o condutor.'; return true; }
-    OCORR.unshift({ id:'o' + nid(100 + ocSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo, desc:d.desc.trim(), anexos:registrarArquivos(filesOf(f, 'fotos')) });
+    OCORR.unshift({ id:'o' + nid(100 + ocSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo, desc:d.desc.trim(), anexos:registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Ocorrências' }) });
     closeModal(); TAB.key = 'v' + d.placa; TAB.cur = 'Ocorrências'; toast('Ocorrência registrada.'); render(); return true;
   }
   if (fm === 'veiculo-edit') {
@@ -2977,7 +2977,7 @@ document.addEventListener('submit', e => {
     if (!d.venc) { err.textContent = 'Informe a data de vencimento.'; return; }
     const venc = new Date(d.venc + 'T00:00:00'), emissao = d.emissao ? new Date(d.emissao + 'T00:00:00') : null;
     if (emissao && emissao > venc) { err.textContent = 'A emissão não pode ser depois do vencimento.'; return; }
-    const arqF = filesOf(f, 'arq'), arqIds = registrarArquivos(arqF), arq = arqF[0] ? arqF[0].name : '';
+    const arqF = filesOf(f, 'arq'), arqIds = registrarArquivos(arqF, dono === 'condutor' ? { colab:ref, cat:'Documentos' } : { placa:ref, cat:'Documentos' }), arq = arqF[0] ? arqF[0].name : '';
     const ex = DOCS.find(x => x.dono === dono && x.ref === ref && x.tipo === tipo);
     if (ex) { ex.venc = venc; if (emissao) ex.emissao = emissao; if (arq) { ex.arquivo = arq; ex.semArquivo = false; ex.arqId = arqIds[0]; } }
     else DOCS.push({ id:'d' + nid(docSeq++), dono, ref, tipo, cat:tipo === 'CNH' ? 'CNH' : /^Curso/.test(tipo) ? 'Curso' : 'Documento', venc, emissao, arquivo:arq || `${slug(tipo)}_${ref}.pdf`, semArquivo:!arq, arqId:arqIds[0] || null });
@@ -3366,11 +3366,11 @@ function dbEncolher(f) { return new Promise(res => {
     im.onload = () => { try { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => fim(b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type:'image/jpeg' }) : f), 'image/jpeg', 0.82); } catch (_) { fim(f); } };
     im.src = u; } catch (_) { fim(f); } }); }
-function dbEnviarArquivo(id, f) {
+function dbEnviarArquivo(id, f, ctx) { ctx = ctx || {};
   if (!DB.pronto) { if (!DB.avisouArq) { DB.avisouArq = true; toast('O arquivo vale só nesta sessão: conecte o banco para guardá-lo no Drive.'); } return; }
   DB.envios++; dbEstado('pend', 'Enviando arquivo ao Drive…');
   dbEncolher(f).then(g => { if (g.size > 15 * 1024 * 1024) throw new Error('arquivo acima de 15 MB'); return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('leitura falhou')); r.onload = () => ok([g, String(r.result).split(',')[1] || '']); r.readAsDataURL(g); }); })
-    .then(([g, b64]) => dbChamar('arquivo', { nome:g.name || f.name, tipo:g.type || f.type || 'application/octet-stream', base64:b64, pasta:/^image\//.test(g.type) ? 'Imagens' : 'Documentos' }).then(r => { const a = ARQ[id]; if (a) { a.url = r.url; a.driveId = r.id; a.size = g.size; a.type = g.type || a.type; } }))
+    .then(([g, b64]) => dbChamar('arquivo', { nome:g.name || f.name, tipo:g.type || f.type || 'application/octet-stream', base64:b64, pasta:/^image\//.test(g.type) ? 'Imagens' : 'Documentos', placa:ctx.placa || '', colaborador:ctx.colab ? (condBy(ctx.colab).nome || '') : '', colaboradorId:ctx.colab || '', categoria:ctx.cat || '' }).then(r => { const a = ARQ[id]; if (a) { a.url = r.url; a.driveId = r.id; a.size = g.size; a.type = g.type || a.type; } }))
     .catch(e => { toast('Não foi possível enviar “' + f.name + '” ao Drive: ' + e.message + '.'); })
     .then(() => { DB.envios--; dbAgendar(); if (!DB.envios && !DB.salvando && DB.estado === 'pend' && !dbPendentes().length) dbEstado('ok', 'Tudo salvo.'); });
 }

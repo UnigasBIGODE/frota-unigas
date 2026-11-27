@@ -66,3 +66,13 @@ A Luma já responde sozinha, por regras. Para ela conversar com IA:
 4. No sistema: Configurações → Luma → "Verificar IA no servidor".
 
 Só usuários logados podem usar a IA (limite de 12 perguntas por minuto por usuário). Cada pergunta envia ao Gemini um resumo dos dados da frota; a auditoria registra apenas que houve uma pergunta, sem o texto. Sem `GEMINI_API_KEY`, a Luma continua funcionando no modo local.
+
+
+## Como os arquivos ficam organizados no Drive
+
+Dentro da pasta "Frota Unigás - Documentos" (ou da pasta indicada em `DRIVE_FOLDER_ID`):
+
+- `Veículos / PLACA / Checklists, Multas, Manutenções, Ocorrências ou Documentos`
+- `Colaboradores / Nome do condutor / Documentos` (CNH, cursos e outros documentos do condutor)
+
+Cada arquivo recebe uma descrição com a placa ou o colaborador e quem enviou. Arquivos enviados antes desta versão continuam nas pastas antigas "Documentos" e "Imagens". Os links já gravados na planilha seguem funcionando.

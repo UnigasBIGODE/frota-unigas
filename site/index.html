@@ -964,7 +964,8 @@ const DAY = 864e5;
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
 const addDays = n => new Date(TODAY.getTime() + n * DAY);
 const diffDays = d => Math.round((d - TODAY) / DAY);
-const fmt = d => d.toLocaleDateString('pt-BR');
+const fmt = d => d instanceof Date && !isNaN(d) ? d.toLocaleDateString('pt-BR') : '—';
+const temData = d => d instanceof Date && !isNaN(d);
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
@@ -1090,7 +1091,7 @@ const CARGOS = ['Motorista','Motorista de caminhão','Técnico de campo','Superv
 const CAT_CNH = ['ACC', 'A', 'B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'];
 const CAT_SEED = ['B', 'C', 'D', 'E'];
 const CAT_DESC = { ACC:'Ciclomotor', A:'Moto', B:'Carro', C:'Carga acima de 3,5 t', D:'Ônibus e passageiros', E:'Articulado e carreta', AB:'Moto e carro', AC:'Moto e carga', AD:'Moto e passageiros', AE:'Moto e articulado' };
-const optCat = sel => CAT_CNH.map(c => `<option value="${c}"${c === sel ? ' selected' : ''}>${c} · ${CAT_DESC[c]}</option>`).join('');
+const optCat = sel => (sel === '—' ? '<option value="—" selected>Não informada</option>' : '') + CAT_CNH.map(c => `<option value="${c}"${c === sel ? ' selected' : ''}>${c} · ${CAT_DESC[c]}</option>`).join('');
 const catTem = (cat, letras) => [...letras].some(l => cat.includes(l));
 const COND = NOMES.map((nome, i) => {
   const r = rnd();
@@ -1627,20 +1628,20 @@ const viewVeiculos = () => listView({
 
 const viewCondutores = () => listView({
   id:'condutores', title:'Condutores', sub:'Cadastro de condutores, CNH e cursos. Selecione uma linha para abrir a ficha.',
-  actions:expBtns('condutores') + `<button class="btn primary" data-act="novo-condutor">${ico('plus')}Novo condutor</button>`,
+  actions:expBtns('condutores') + `<button class="btn" data-act="import-cond">${ico('file')}Importar funcionários</button><button class="btn primary" data-act="novo-condutor">${ico('plus')}Novo condutor</button>`,
   defaults:{ q:'', status:'Todos', cat:'Todos', cnh:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por nome, CPF ou matrícula' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Férias', 'Afastado', 'Desligado'] },
     { type:'select', name:'cat', label:'Categoria CNH', options:['Todos', ...CAT_CNH] },
-    { type:'select', name:'cnh', label:'CNH', options:['Todos', 'Vencida', 'Vence em breve', 'Em dia'] }],
+    { type:'select', name:'cnh', label:'CNH', options:['Todos', 'Vencida', 'Vence em breve', 'Em dia', 'Sem CNH'] }],
   rows:() => COND, one:'condutor', many:'condutores',
-  match:(c, f, q) => { const d = (f.q || '').replace(/\D/g, ''); const n = nivel(diffDays(c.cnhVenc), 'CNH');
+  match:(c, f, q) => { const d = (f.q || '').replace(/\D/g, ''), tc = temData(c.cnhVenc), n = tc ? nivel(diffDays(c.cnhVenc), 'CNH') : { cls:'neutral' };
     return (!q || norm(c.nome + ' ' + c.matricula).includes(q) || (d.length >= 3 && c.cpf.replace(/\D/g, '').includes(d)))
       && (f.status === 'Todos' || c.status === f.status) && (f.cat === 'Todos' || c.cnhCat === f.cat)
-      && (f.cnh === 'Todos' || (f.cnh === 'Vencida' && diffDays(c.cnhVenc) < 0) || (f.cnh === 'Vence em breve' && n.cls !== 'ok' && diffDays(c.cnhVenc) >= 0) || (f.cnh === 'Em dia' && n.cls === 'ok')); },
+      && (f.cnh === 'Todos' || (f.cnh === 'Sem CNH' && !tc) || (tc && ((f.cnh === 'Vencida' && diffDays(c.cnhVenc) < 0) || (f.cnh === 'Vence em breve' && n.cls !== 'ok' && diffDays(c.cnhVenc) >= 0) || (f.cnh === 'Em dia' && n.cls === 'ok')))); },
   cols:[{ h:'Condutor', f:c => `<div class="who"><span class="avatar">${initials(c.nome)}</span><div>${esc(c.nome)}<small>${esc(c.cargo)}</small></div></div>` },
     { h:'Matrícula', f:c => esc(c.matricula) }, { h:'CPF', a:'num', f:c => esc(c.cpf) }, { h:'Centro de custo', f:c => esc(c.cc || '—') },
-    { h:'CNH', f:c => `${esc(c.cnhCat)} · ${fmt(c.cnhVenc)}` }, { h:'Validade da CNH', f:c => { const n = nivel(diffDays(c.cnhVenc), 'CNH'); return pill(n.cls, n.cls === 'ok' ? 'Em dia' : n.short); } },
+    { h:'CNH', f:c => temData(c.cnhVenc) ? `${esc(c.cnhCat)} · ${fmt(c.cnhVenc)}` : '—' }, { h:'Validade da CNH', f:c => { if (!temData(c.cnhVenc)) return pill('neutral', 'Sem CNH'); const n = nivel(diffDays(c.cnhVenc), 'CNH'); return pill(n.cls, n.cls === 'ok' ? 'Em dia' : n.short); } },
     { h:'Situação', f:c => sp(c.status) }],
   go:c => '#condutor-' + c.id
 });
@@ -1958,19 +1959,19 @@ function viewFichaCondutor(id) {
   const cnh = docs.find(d => d.cat === 'CNH'), cursos = docs.filter(d => d.cat === 'Curso'), outros = docs.filter(d => d.cat === 'Documento');
   const pts = mu.filter(m => -diffDays(m.data) <= 365).reduce((s, m) => s + m.pontos, 0);
   const veic = VEH.filter(v => v.condutorId === id);
-  const nc = nivel(diffDays(cnh.venc), 'CNH');
+  const cnhV = cnh && temData(cnh.venc) ? cnh.venc : (temData(c.cnhVenc) ? c.cnhVenc : null), nc = cnhV ? nivel(diffDays(cnhV), 'CNH') : { cls:'neutral', label:'Sem CNH cadastrada', short:'Sem CNH' };
   const oc = OCORR.filter(o => o.condutorId === id).sort((a, b) => b.data - a.data);
   const usados = [...new Set([...veic.map(v => v.placa), ...mu.map(m => m.placa), ...ck.map(k => k.placa), ...oc.map(o => o.placa)])];
   const nm = ['Dados', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Ocorrências', 'Veículos'];
   const counts = { Uso:USO.filter(u => u.condutorId === id).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Ocorrências:oc.length, Veículos:usados.length };
   let body = '';
   if (TAB.cur === 'Dados') body = `<div class="two"><div class="card"><h2>Dados pessoais</h2><dl class="kv"><dt>Nome</dt><dd>${esc(c.nome)}</dd><dt>CPF</dt><dd class="num">${c.cpf}</dd><dt>Telefone</dt><dd class="num">${c.tel}</dd><dt>E-mail</dt><dd>${esc(c.email)}</dd></dl></div>
-    <div class="card"><h2>Dados profissionais</h2><dl class="kv"><dt>Matrícula</dt><dd>${c.matricula}</dd><dt>Cargo</dt><dd>${esc(c.cargo)}</dd><dt>Filial</dt><dd>${esc(c.filial)}</dd><dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd><dt>Admissão</dt><dd>${fmt(c.admissao)}</dd>
+    <div class="card"><h2>Dados profissionais</h2><dl class="kv"><dt>Matrícula</dt><dd>${c.matricula}</dd><dt>Cargo</dt><dd>${esc(c.cargo)}</dd>${c.cidade ? `<dt>Cidade</dt><dd>${esc(c.cidade)}</dd>` : `<dt>Filial</dt><dd>${esc(c.filial || '—')}</dd>`}<dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd><dt>Admissão</dt><dd>${fmt(c.admissao)}</dd>
     <dt>Veículo atual</dt><dd>${veic.length ? veic.map(v => vLink(v.placa)).join(' ') : '—'}</dd></dl></div></div>`;
   else if (TAB.cur === 'Documentos') body = `<div class="pagehead" style="margin-bottom:14px"><div><h2>Documentos do condutor</h2><p class="sub" style="margin:2px 0 0">CNH, cursos de direção segura e demais documentos, todos com vencimento acompanhado.</p></div>
       <button class="btn primary" data-act="doc-add" data-dono="condutor" data-ref="${c.id}">${ico('plus')}Adicionar documento</button></div>
     <div class="card"><div class="pagehead" style="margin-bottom:6px"><h2>Carteira Nacional de Habilitação</h2><button class="btn sm" data-act="doc-add" data-dono="condutor" data-ref="${c.id}" data-tipo="CNH">Renovar CNH</button></div>
-      <dl class="kv" style="margin-top:12px"><dt>Número</dt><dd class="num">${c.cnhNum}</dd><dt>Categoria</dt><dd>${c.cnhCat}</dd><dt>Validade</dt><dd>${fmt(cnh.venc)} ${pill(nc.cls, nc.cls === 'ok' ? 'Em dia' : nc.label)}</dd></dl></div>
+      <dl class="kv" style="margin-top:12px"><dt>Número</dt><dd class="num">${c.cnhNum}</dd><dt>Categoria</dt><dd>${esc(c.cnhCat)}</dd><dt>Validade</dt><dd>${fmt(cnhV)} ${pill(nc.cls, nc.cls === 'ok' ? 'Em dia' : nc.label)}</dd></dl></div>
     <div class="card"><h2 style="margin-bottom:12px">Cursos de direção segura</h2>${table([{ h:'Curso', f:d => `<b>${esc(d.tipo)}</b>` }, { h:'Conclusão', f:d => d.emissao ? fmt(d.emissao) : '—' }, { h:'Validade', f:d => fmt(d.venc) },
       { h:'Situação', f:d => { const n = nivel(diffDays(d.venc), d.tipo); return pill(n.cls, n.cls === 'ok' ? 'Em dia' : n.label); } },
       { h:'Certificado', f:d => d.semArquivo ? '<span style="color:var(--muted)">Sem anexo</span>' : arqBtn(d.arqId, d.arquivo) },
@@ -1993,10 +1994,10 @@ function viewFichaCondutor(id) {
     <dl class="meta"><div><dt>Matrícula</dt><dd>${c.matricula}</dd></div><div><dt>CPF</dt><dd class="num">${c.cpf}</dd></div><div><dt>Cargo</dt><dd>${esc(c.cargo)}</dd></div><div><dt>Filial</dt><dd>${esc(c.filial)}</dd></div><div><dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd></div>
     <div><dt>Veículo atual</dt><dd>${veic.length ? veic.map(v => vLink(v.placa)).join(' ') : '—'}</dd></div></dl></section>
   <section class="card health"><div>${ring(pts / 20 * 100, `var(--${pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok'})`, 104, pts + '<small>de 20 pts</small>')}</div><div><h2>Pontuação da CNH</h2><p class="sub">Pontos nos últimos 12 meses. ${pts >= 20 ? 'Limite atingido: risco de suspensão.' : pts >= 14 ? 'Próximo do limite de 20 pontos.' : 'Dentro do limite.'}</p>
-    <div class="hb"><div><span>Pontuação<b>${pts} / 20</b></span>${barra(pts / 20 * 100, pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok')}</div><div><span>CNH ${c.cnhCat}<b>${fmt(cnh.venc)}</b></span>${barra(Math.max(5, Math.min(100, diffDays(cnh.venc) / 365 * 100)), nc.cls === 'ok' ? 'ok' : nc.cls === 'crit' ? 'crit' : 'warn')}</div>
+    <div class="hb"><div><span>Pontuação<b>${pts} / 20</b></span>${barra(pts / 20 * 100, pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok')}</div><div><span>CNH ${c.cnhCat}<b>${fmt(cnhV)}</b></span>${barra(Math.max(5, Math.min(100, diffDays(cnhV) / 365 * 100)), nc.cls === 'ok' ? 'ok' : nc.cls === 'crit' ? 'crit' : 'warn')}</div>
     <div><span>Multas pendentes<b>${mu.filter(m => m.status === 'Pendente').length}</b></span>${barra(100 - Math.min(100, mu.filter(m => m.status === 'Pendente').length * 25))}</div></div></div></section>
   <section class="chips">
-    <div class="chip"><span>CNH categoria ${c.cnhCat}</span><strong style="font-size:22px">${fmt(cnh.venc)}</strong><small>${pill(nc.cls, nc.cls === 'ok' ? 'Em dia' : nc.short)}</small></div>
+    <div class="chip"><span>CNH categoria ${c.cnhCat}</span><strong style="font-size:22px">${fmt(cnhV)}</strong><small>${pill(nc.cls, nc.cls === 'ok' ? 'Em dia' : nc.short)}</small></div>
     <div class="chip"><span>Pontos nos últimos 12 meses</span><strong style="color:${pts >= 20 ? 'var(--crit-fg)' : pts >= 14 ? 'var(--warn-fg)' : 'inherit'}">${pts}</strong><small>limite de 20 pontos</small></div>
     <div class="chip"><span>Multas pendentes</span><strong>${mu.filter(m => m.status === 'Pendente').length}</strong><small>${mu.length} no histórico</small></div>
     <div class="chip"><span>Checklists realizados</span><strong>${ck.length}</strong><small>${ck.filter(k => k.resultado !== 'Conforme').length} com pendências</small></div></section>
@@ -2362,12 +2363,12 @@ function modalEditCondutor(id) {
   const c = condBy(id); if (!c) return;
   openModal(`<h2>Editar condutor</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Matrícula ${c.matricula} (não pode ser alterada)</p><form data-form="cond-edit" data-id="${c.id}" novalidate><div class="form-grid">
     <label class="field full">Nome completo<input class="plain" name="nome" value="${esc(c.nome)}"></label>
-    <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf}" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${esc(c.tel)}"></label>
+    <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf === '—' ? '' : c.cpf}" placeholder="000.000.000-00" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${esc(c.tel)}"></label>
     <label class="field full">E-mail<input class="plain" name="email" value="${esc(c.email)}"></label>
     <label class="field">Cargo<input class="plain" name="cargo" value="${esc(c.cargo)}"></label><label class="field">Situação<select name="status">${optL(COND_ST, c.status)}</select></label>
     <label class="field">Filial<select name="filial">${optL(FILIAIS, c.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, c.cc)}</select></label>
     <label class="field">Nº da CNH<input class="plain" name="cnhNum" value="${esc(c.cnhNum)}"></label><label class="field">Categoria da CNH<select name="cnhCat">${optCat(c.cnhCat)}</select></label></div>
-    <div class="aviso">A validade da CNH é alterada em “Renovar CNH”, na aba Documentos.</div>${acoesForm('Salvar alterações')}</form>`, true);
+    <div class="aviso">A validade da CNH é informada em “Renovar CNH”, na aba Documentos (para quem ainda não tem CNH cadastrada, use “Adicionar documento” e escolha CNH).</div>${acoesForm('Salvar alterações')}</form>`, true);
 }
 
 /* ----- remover documento ----- */
@@ -2559,11 +2560,11 @@ function salvarExtra(f, d) {
   if (fm === 'cond-edit') {
     const c = condBy(f.dataset.id), cpf = d.cpf.replace(/\D/g, '');
     if (d.nome.trim().split(/\s+/).length < 2) { err.textContent = 'Informe o nome completo.'; return true; }
-    if (cpf.length !== 11) { err.textContent = 'CPF deve ter 11 números.'; return true; }
-    if (cpfEmUso(cpf, c)) { err.textContent = 'Este CPF já está cadastrado para ' + COND.find(x => x !== c && x.cpf.replace(/\D/g, '') === cpf).nome + '.'; return true; }
-    if (cpf !== c.cpf.replace(/\D/g, '') && !cpfValido(cpf)) { err.textContent = 'CPF inválido. Confira os números.'; return true; }
+    if (cpf && cpf.length !== 11) { err.textContent = 'CPF deve ter 11 números (ou deixe em branco para preencher depois).'; return true; }
+    if (cpf && cpfEmUso(cpf, c)) { err.textContent = 'Este CPF já está cadastrado para ' + COND.find(x => x !== c && x.cpf.replace(/\D/g, '') === cpf).nome + '.'; return true; }
+    if (cpf && cpf !== c.cpf.replace(/\D/g, '') && !cpfValido(cpf)) { err.textContent = 'CPF inválido. Confira os números.'; return true; }
     if (d.cnhNum.trim() && d.cnhNum.trim() !== '—' && COND.some(x => x !== c && x.cnhNum === d.cnhNum.trim())) { err.textContent = 'Este número de CNH já está cadastrado para outro condutor.'; return true; }
-    Object.assign(c, { nome:d.nome.trim(), cpf:cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'), tel:d.tel.trim() || '—', email:d.email.trim() || '—', cargo:d.cargo.trim() || c.cargo, status:d.status, filial:d.filial, cc:d.cc, cnhNum:d.cnhNum.trim() || '—', cnhCat:d.cnhCat });
+    Object.assign(c, { nome:d.nome.trim(), cpf:cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '—', tel:d.tel.trim() || '—', email:d.email.trim() || '—', cargo:d.cargo.trim() || c.cargo, status:d.status, filial:d.filial, cc:d.cc, cnhNum:d.cnhNum.trim() || '—', cnhCat:d.cnhCat });
     let extra = ''; if (c.status === 'Desligado') { const l = VEH.filter(v => v.condutorId === c.id); l.forEach(v => v.condutorId = null); if (l.length) extra = ` Desvinculado de ${l.map(v => v.placa).join(', ')}.`; }
     closeModal(); toast('Cadastro do condutor atualizado.' + extra); render(); return true;
   }
@@ -2696,7 +2697,7 @@ function pdfBlob(doc) {
 const D = (h, k, w, f) => ({ h, k, w, f });                           // definição de coluna
 const escolhe = (defs, nomes) => nomes ? nomes.map(n => defs.find(x => x.h === n)) : defs;
 const tabX = (defs, recs, nomes) => { const d = escolhe(defs, nomes); return { cols:d.map(x => ({ h:x.h, k:x.k, w:x.w })), rows:recs.map(r => d.map(x => x.f(r))) }; };
-const sitDoc = d => { const x = diffDays(d.venc), n = nivel(x, d.tipo); return x < 0 ? 'Vencido há ' + (-x) + ' dia' + (x === -1 ? '' : 's') : x === 0 ? 'Vence hoje' : n.cls === 'ok' ? 'Em dia' : 'Vence em ' + x + ' dia' + (x === 1 ? '' : 's'); };
+const sitDoc = d => { if (!temData(d.venc)) return 'Sem CNH cadastrada'; const x = diffDays(d.venc), n = nivel(x, d.tipo); return x < 0 ? 'Vencido há ' + (-x) + ' dia' + (x === -1 ? '' : 's') : x === 0 ? 'Vence hoje' : n.cls === 'ok' ? 'Em dia' : 'Vence em ' + x + ' dia' + (x === 1 ? '' : 's'); };
 const pontos12 = id => MULTAS.filter(m => m.condutorId === id && -diffDays(m.data) <= 365).reduce((s, m) => s + m.pontos, 0);
 const nomeCond = id => id ? condBy(id).nome : '';
 const filtrosTxt = cfg => { const f = F[cfg.id], p = []; cfg.filters.forEach(x => { const v = f[x.name]; if (v && v !== 'Todos') p.push(`${x.label}: ${x.type === 'date' ? fmt(new Date(v + 'T00:00:00')) : v}`); }); return p.length ? 'Filtros aplicados: ' + p.join(' · ') : 'Sem filtros: todos os registros.'; };
@@ -3186,7 +3187,7 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
 const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
@@ -3325,7 +3326,7 @@ function dbAplicar(j) {
   LOGKEYS.clear(); LOG.forEach(a => LOGKEYS.add(a.chave)); PEND_USO = null;
   DBT.forEach(t => { DB.hash[t] = dbHash(t); });
   DB.versoes = Object.assign({}, j.versoes || {});
-  aplicarFilial(f); drawFil();
+  ccSync(); aplicarFilial(f); drawFil();
 }
 function dbVazio(j) { return DBT.every(t => !((j.tabelas || {})[t] || []).length) && DBT.every(t => !(+((j.versoes || {})[t]) > 0)); }
 function dbCarregar(silencioso) {
@@ -3505,6 +3506,49 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act]
   if (a.dataset.act === 'import-veic') modalImportar();
   else if (a.dataset.act === 'import-ok' && IMP && IMP.ok.length) { const n = IMP.ok.length; VEH.push(...IMP.ok); IMP = null; closeModal(); toast(`${n} veículo${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}.`); location.hash = '#veiculos'; render(); } });
 
+
+/* ----- importar funcionários (Relação de Funcionários .xlsx: Cadastro, Nome, Admissão, Cargo, Centro de Custo, Cidade) ----- */
+const impNome = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\s(Da|De|Do|Das|Dos|E)(?=\s)/g, x => x.toLowerCase());
+function impDataXls(v) { if (v instanceof Date && !isNaN(v)) return v; if (typeof v === 'string' && /^\d{5}(\.\d+)?$/.test(v.trim())) v = parseFloat(v); if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5 + 12 * 36e5); const m = String(v || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; }
+function impFuncionarios(wb) {
+  const ok = [], ja = [], invalidas = [], vistos = new Set(), cidades = {}, centros = {}; let aba = '';
+  Object.keys(wb).forEach(nome => { const rows = wb[nome]; if (!rows.length) return; const cab = (rows[0] || []).map(h => norm(h || '').replace(/\s+/g, ' ').trim()), ix = f => cab.findIndex(f);
+    const I = { cad:ix(h => h.startsWith('cadastro') || h.startsWith('matric')), nome:ix(h => h === 'nome' || h.startsWith('nome')), adm:ix(h => h.startsWith('admiss')), cargo:ix(h => h.startsWith('cargo')), cc:ix(h => h.startsWith('centro')), cid:ix(h => h.startsWith('cidade')) };
+    if (I.cad < 0 || I.nome < 0 || aba) return; aba = nome;
+    rows.slice(1).forEach((r, k) => { const val = k2 => k2 >= 0 ? String(r[k2] ?? '').trim() : '', nm = val(I.nome); if (!nm) return;
+      let mat = val(I.cad); if (/^\d+(\.\d+)?(e[+-]?\d+)?$/i.test(mat)) mat = String(Math.round(Number(mat))); if (!mat) { invalidas.push(`linha ${k + 2}: ${nm} sem número de cadastro`); return; }
+      if (vistos.has(mat)) { invalidas.push(`linha ${k + 2}: cadastro ${mat} repetido na planilha`); return; } vistos.add(mat);
+      if (COND.some(c => String(c.matricula) === mat) || COND.some(c => c.id === 'c' + mat)) { ja.push(mat); return; }
+      const cc0 = val(I.cc), afast = norm(cc0) === 'afastado', cid = val(I.cid).toUpperCase(); cidades[cid || '—'] = (cidades[cid || '—'] || 0) + 1; centros[cc0 || '—'] = (centros[cc0 || '—'] || 0) + 1;
+      ok.push({ id:'c' + mat, nome:impNome(nm), matricula:mat, cpf:'—', cargo:val(I.cargo) || '—', filial:'', cidade:cid, cc:afast ? '—' : (cc0 || '—'), admissao:impDataXls(r[I.adm]) || new Date(TODAY),
+        tel:'—', email:'—', cnhNum:'—', cnhCat:'—', cnhVenc:null, status:afast ? 'Afastado' : 'Ativo' }); }); });
+  return { ok, ja, invalidas, aba, cidades, centros };
+}
+let IMPC = null;
+function modalImportarCond() {
+  openModal(`<h2>Importar funcionários da planilha</h2><p class="sub">Envie o arquivo .xlsx com as colunas <b>Cadastro, Nome, Admissão, Cargo, Centro de Custo e Cidade</b> (a primeira aba com essas colunas é usada). A leitura é feita no seu navegador. Funcionários cujo número de cadastro já existe no sistema são ignorados.</p>
+  <form data-lf="import-cond"><div class="form-grid"><label class="field full">Arquivo (.xlsx)<input class="plain" type="file" name="arq" accept=".xlsx"></label></div>
+  <div id="impc-prev"></div><div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn" type="submit">Ler planilha</button><button type="button" class="btn primary" id="impc-ok" data-act="import-cond-ok" hidden>Importar</button></div></form>`);
+  IMPC = null;
+}
+document.addEventListener('submit', e => { const f = e.target; if (!(f instanceof HTMLFormElement) || f.dataset.lf !== 'import-cond') return; e.preventDefault();
+  const er = $('#f-err'), arq = f.elements.arq.files[0]; er.textContent = ''; if (!arq) { er.textContent = 'Escolha o arquivo .xlsx.'; return; }
+  if (!/\.xlsx$/i.test(arq.name)) { er.textContent = 'Use um arquivo .xlsx (Excel).'; return; }
+  $('#impc-prev').innerHTML = '<p class="sub">Lendo a planilha…</p>';
+  arq.arrayBuffer().then(xlsxLer).then(wb => { const r = impFuncionarios(wb); IMPC = r;
+    if (!r.aba) { $('#impc-prev').innerHTML = ''; er.textContent = 'Não encontrei as colunas Cadastro e Nome.'; return; }
+    const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, 6).map(k => `${esc(k)} (${o[k]})`).join(', ');
+    $('#impc-prev').innerHTML = `<div class="aviso"><b>${r.ok.length} funcionário${r.ok.length === 1 ? '' : 's'} para importar</b> (aba ${esc(r.aba)})
+      ${r.ja.length ? `<br>${r.ja.length} já existem no sistema e serão ignorados.` : ''}${r.invalidas.length ? `<br>${r.invalidas.length} linha${r.invalidas.length === 1 ? '' : 's'} com problema: ${esc(r.invalidas.slice(0, 3).join('; '))}${r.invalidas.length > 3 ? '…' : ''}` : ''}
+      ${r.ok.length ? `<br>Cidades: ${top(r.cidades)}<br>Centros de custo: ${top(r.centros)}` : ''}
+      <br><small>CPF e CNH entram em branco: complete em cada ficha (Editar condutor para CPF e número da CNH; aba Documentos para a validade da CNH). Quem está no centro de custo “AFASTADO” entra com situação Afastado.</small></div>`;
+    $('#impc-ok').hidden = !r.ok.length; $('#impc-ok').textContent = `Importar ${r.ok.length} funcionário${r.ok.length === 1 ? '' : 's'}`; })
+    .catch(x => { $('#impc-prev').innerHTML = ''; er.textContent = 'Não consegui ler o arquivo: ' + x.message; }); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'import-cond') modalImportarCond();
+  else if (a.dataset.act === 'import-cond-ok' && IMPC && IMPC.ok.length) { const n = IMPC.ok.length; COND.push(...IMPC.ok); ccSync(); IMPC = null; closeModal(); toast(`${n} funcionário${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}.`); location.hash = '#condutores'; render(); } });
+/* centros de custo vindos da planilha passam a existir nas listas de escolha */
+function ccSync() { [...COND, ...VEH].forEach(x => { if (x.cc && x.cc !== '—' && !CENTROS.includes(x.cc)) CENTROS.push(x.cc); }); }
 /* ----- padrão do portal de NCs: onda nos botões, brilho nos cartões, tema com revelação ----- */
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.btn,.lg-btn,.icon-btn'); if (!b || b.disabled) return;
   let h = b.querySelector(':scope > .ripple-host'); if (!h) { h = document.createElement('span'); h.className = 'ripple-host'; h.setAttribute('aria-hidden', 'true'); b.appendChild(h); if (getComputedStyle(b).position === 'static') b.style.position = 'relative'; }

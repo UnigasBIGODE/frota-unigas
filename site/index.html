@@ -668,7 +668,7 @@ h1,h2,h3{letter-spacing:-.024em}.pagehead h1{font-size:clamp(28px,3vw,44px);font
 .pagehead>div:first-child p{color:var(--ink-2)}
 .num,.kpi strong,.chip strong{font-variant-numeric:tabular-nums}
 @media (min-width:901px){
- .app{padding:14px;gap:14px;grid-template-columns:262px minmax(0,1fr);transition:grid-template-columns .4s cubic-bezier(.2,.8,.2,1)}
+ .app{padding:14px;gap:14px;grid-template-columns:262px minmax(0,1fr)}
  body.nav-min .app{grid-template-columns:86px minmax(0,1fr)}
  .side{top:14px;height:calc(100dvh - 28px);border-radius:28px;border:1px solid var(--vg-rim)!important;background:linear-gradient(165deg,var(--vg-gloss),transparent 32% 73%,var(--vg-gloss)),var(--vg-rail)!important;
    box-shadow:inset 1px 1px 1px var(--vg-edge-light),inset -1px -1px 1px var(--vg-edge-shade),0 7px 20px rgb(var(--vg-sombra)/12%)!important;-webkit-backdrop-filter:blur(15px) saturate(1.35);backdrop-filter:blur(15px) saturate(1.35);overflow:hidden}
@@ -893,12 +893,17 @@ html.dark .btn.primary{background:#fff;border-color:#fff;color:#0B0B0D}html.dark
 .list .row:hover{background:linear-gradient(90deg,rgb(17 19 24/5%),transparent)}
 html.dark .list .row:hover{background:linear-gradient(90deg,rgb(255 255 255/7%),transparent)}
 html.dark table.rt tbody tr[data-go]:hover{background:linear-gradient(90deg,rgb(227 6 19/14%),transparent)}
+.brand-mini{display:none}.brand .brand-mini{padding-left:0}.brand .brand-mini::before{display:none}
+body.nav-min .brand #brand-logo{display:none}
+body.nav-min .brand .brand-mini{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgb(227 6 19/8%);animation:nc-scale-in .3s cubic-bezier(.2,.8,.2,1)}
+body.nav-min .brand .brand-mini svg{width:24px;height:24px}
+.side{will-change:width;contain:layout style}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side" id="side" aria-label="Menu principal">
-    <div class="brand"><div id="brand-logo"></div><span>Gestão de frota</span></div>
+    <div class="brand"><div id="brand-logo"></div><span>Gestão de frota</span><span class="brand-mini" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 6c-2 10-15 21-15 34a15 15 0 0 0 30 0C47 27 34 16 32 6zm0 42a6 6 0 0 1-6-6c0-5 4-9 6-14 2 5 6 9 6 14a6 6 0 0 1-6 6z" fill="#E30613"/></svg></span></div>
     <nav class="nav" id="nav"><i class="nav-pick" id="nav-pick"></i><div id="nav-list"></div></nav>
     <button class="nav-min-btn" data-act="nav-min" aria-label="Recolher menu" title="Recolher menu"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg><span>Recolher</span></button>
   </aside>
@@ -3107,7 +3112,16 @@ function aplicarTema(t) { const d = document.documentElement, f = () => { d.clas
   if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || d.classList.contains('leve') || (d.classList.contains('dark') === (t === 'dark'))) { f(); return; }
   d.style.setProperty('--vt-x', (typeof _ptr !== 'undefined' ? _ptr.x : innerWidth - 40) + 'px'); d.style.setProperty('--vt-y', (typeof _ptr !== 'undefined' ? _ptr.y : 30) + 'px'); d.style.setProperty('--vt-r', Math.hypot(Math.max(_ptr.x, innerWidth - _ptr.x), Math.max(_ptr.y, innerHeight - _ptr.y)) + 'px'); document.startViewTransition(f); }
 function aplicarPerf(m) { const fraco = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4; document.documentElement.classList.toggle('leve', m === 'leve' || (m === 'auto' && fraco)); try { localStorage.setItem('ug-perf', m); } catch (_) {} }
-function menuMin(v) { document.body.classList.toggle('nav-min', v); try { localStorage.setItem('ug-navmin', v ? '1' : '0'); } catch (_) {} const b = $('.nav-min-btn'); if (b) { b.setAttribute('aria-label', v ? 'Expandir menu' : 'Recolher menu'); b.title = v ? 'Expandir menu' : 'Recolher menu'; } setTimeout(posPick, 380); }
+function menuMin(v) {
+  const sd = $('.side'), mn = $('.main'), leve = document.documentElement.classList.contains('leve') || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const w0 = sd ? sd.getBoundingClientRect().width : 0, x0 = mn ? mn.getBoundingClientRect().left : 0;
+  document.body.classList.toggle('nav-min', v); try { localStorage.setItem('ug-navmin', v ? '1' : '0'); } catch (_) {}
+  const b = $('.nav-min-btn'); if (b) { b.setAttribute('aria-label', v ? 'Expandir menu' : 'Recolher menu'); b.title = v ? 'Expandir menu' : 'Recolher menu'; }
+  /* o layout muda de uma vez; só a barra lateral (largura) e o conteúdo (transform) são animados, sem refazer a página a cada quadro */
+  if (!leve && sd && mn && sd.animate) { const w1 = sd.getBoundingClientRect().width, dx = x0 - mn.getBoundingClientRect().left, o = { duration:380, easing:'cubic-bezier(.2,.8,.2,1)' };
+    document.documentElement.style.overflowX = 'clip'; sd.animate([{ width:w0 + 'px' }, { width:w1 + 'px' }], o); if (dx) mn.animate([{ transform:`translateX(${dx}px)` }, { transform:'none' }], o);
+    setTimeout(() => { document.documentElement.style.overflowX = ''; posPick(); }, 400); }
+  setTimeout(posPick, 400); }
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
   if (k === 'tema') { aplicarTema(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); if (location.hash === '#configuracoes') render(); }
   else if (k === 'tema-set') { aplicarTema(a.dataset.v); render(); }

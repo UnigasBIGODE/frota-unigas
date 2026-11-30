@@ -1070,7 +1070,7 @@ for (let i = 0; i < 28; i++) {
     renavam:String(int(10000000000,99999999999)), chassi:'9BW'+String(int(10000000000000,99999999999999)), condutorId:null
   });
 }
-const LOCADORAS = ['Localiza Fleet','Movida Frotas','Unidas Frotas','Foco Aluguel de Carros','LM Frotas'];
+const LOCADORAS = ['Transpass','Localiza Fleet','Movida Frotas','Unidas Frotas','Foco Aluguel de Carros','LM Frotas'];
 VEH.forEach((v, i) => { if (i % 3 === 1) { v.posse = 'Alugado'; v.locadora = LOCADORAS[(i >> 1) % LOCADORAS.length]; v.locacao = Math.round((v.tipo.toLowerCase().includes('furg') || v.tipo.toLowerCase().includes('van') ? 3900 : 2600) + ((i * 137) % 1400)); } else { v.posse = 'Próprio'; v.locadora = ''; v.locacao = 0; } });
 const CTR_FIM = [-12, 9, 24, 55, 120, 210, 330, 480, 600], CTR_MES = [24, 36, 24, 12, 36, 24, 36, 24, 12];
 VEH.filter(v => v.posse === 'Alugado').forEach((v, k) => { const f = CTR_FIM[k % 9], m = CTR_MES[k % 9]; v.locFim = addDays(f); v.locIni = addDays(f - Math.round(m * 30.4)); v.kmContrato = k % 2 ? 0 : (m >= 36 ? 120000 : 80000); });
@@ -3327,6 +3327,8 @@ function dbAplicar(j) {
   DBT.forEach(t => { DB.hash[t] = dbHash(t); });
   DB.versoes = Object.assign({}, j.versoes || {});
   ccSync(); aplicarFilial(f); drawFil();
+  /* veículos importados antes com locadora "A informar" passam para a Transpass (única locadora da frota) */
+  if (VEH.some(v => v.locadora === 'A informar')) { VEH.forEach(v => { if (v.locadora === 'A informar') v.locadora = 'Transpass'; }); setTimeout(dbAgendar, 1200); }
 }
 function dbVazio(j) { return DBT.every(t => !((j.tabelas || {})[t] || []).length) && DBT.every(t => !(+((j.versoes || {})[t]) > 0)); }
 function dbCarregar(silencioso) {
@@ -3476,7 +3478,7 @@ function impInterpretar(wb, filial) {
       if (!chassi) avisos.semChassi++; if (!anos.length) avisos.semAno++; if (!val(I.comb)) avisos.semComb++;
       const v = { placa, marca:impTitulo(val(I.marca)), modelo, tipo:impTipo(modelo), comb:impCombustivel(val(I.comb)), ano:anos.length ? +anos[anos.length - 1] : '', anoFab:anos.length ? +anos[0] : '', cor:'—', filial, cc:'—', km:0,
         status:/reserva/i.test(obs) ? 'Reserva' : 'Ativo', renavam:renavam || '—', chassi:chassi || '—', condutorId:null, obs:obs || '', posse:alugado ? 'Alugado' : 'Próprio' };
-      if (alugado) { v.locadora = 'A informar'; v.locacao = I.loc >= 0 ? impBrl(r[I.loc]) : 0; v.locIni = null; v.locFim = null; }
+      if (alugado) { v.locadora = 'Transpass'; v.locacao = I.loc >= 0 ? impBrl(r[I.loc]) : 0; v.locIni = null; v.locFim = null; }
       ok.push(v); n++; });
     abas.push([nome, alugado ? 'Alugados' : 'Próprios', n]); });
   return { ok, ja, invalidas, abas, avisos };
@@ -3499,7 +3501,7 @@ document.addEventListener('submit', e => { const f = e.target; if (!(f instanceo
     if (av.semChassi) lin.push(`${av.semChassi} sem chassi/renavam`); if (av.semAno) lin.push(`${av.semAno} sem ano`); if (av.semComb) lin.push(`${av.semComb} sem combustível`);
     $('#imp-prev').innerHTML = `<div class="aviso"><b>${r.ok.length} veículo${r.ok.length === 1 ? '' : 's'} para importar</b>${r.abas.map(a => `<br>${esc(a[0])} (${a[1]}): ${a[2]}`).join('')}
       ${r.ja.length ? `<br>${r.ja.length} já existem no sistema e serão ignorados.` : ''}${r.invalidas.length ? `<br>${r.invalidas.length} linha${r.invalidas.length === 1 ? '' : 's'} com problema: ${esc(r.invalidas.slice(0, 3).join('; '))}${r.invalidas.length > 3 ? '…' : ''}` : ''}${lin.length ? `<br>Campos em branco na planilha: ${lin.join(', ')} (ficam “—” até você completar).` : ''}
-      <br><small>Quilometragem entra como 0, e os alugados com locadora “A informar” e sem datas de contrato: complete nas fichas.</small></div>`;
+      <br><small>Quilometragem entra como 0, e os alugados com locadora Transpass e sem datas de contrato: complete nas fichas.</small></div>`;
     $('#imp-ok').hidden = !r.ok.length; $('#imp-ok').textContent = `Importar ${r.ok.length} veículo${r.ok.length === 1 ? '' : 's'}`; })
     .catch(x => { $('#imp-prev').innerHTML = ''; er.textContent = 'Não consegui ler o arquivo: ' + x.message; }); });
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return;

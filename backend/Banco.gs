@@ -305,14 +305,21 @@ function luma_(u, req) {
     'Use SOMENTE os dados do contexto JSON; se a resposta não estiver nele, diga que não encontrou. ' +
     'Datas no formato dd/mm/aaaa e valores em reais. Use listas curtas quando ajudar. Não invente placas, nomes ou valores.';
   var modelo = p.getProperty('GEMINI_MODEL') || 'gemini-3.8-flash';
-  var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent';
+  var opts = {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
     payload: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] },
       contents: [{ role: 'user', parts: [{ text: 'Contexto (JSON):\n' + contexto + '\n\nPergunta: ' + pergunta }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 700 } })
-  });
-  var j = JSON.parse(resp.getContentText());
-  if (resp.getResponseCode() !== 200) return falha_('Gemini: ' + String((j.error && j.error.message) || resp.getResponseCode()).slice(0, 160));
+      generationConfig: { temperature: 0.3, maxOutputTokens: 2048 } })
+  };
+  var resp, j, tent = 0;
+  while (true) {
+    try { resp = UrlFetchApp.fetch(url, opts); } catch (e) { return falha_('Falha de rede ao chamar o Gemini: ' + String(e.message || e).slice(0, 120), 'luma'); }
+    if ((resp.getResponseCode() === 429 || resp.getResponseCode() >= 500) && tent < 1) { tent++; Utilities.sleep(1500); continue; }
+    break;
+  }
+  try { j = JSON.parse(resp.getContentText()); } catch (e) { return falha_('Resposta inválida do Gemini (' + resp.getResponseCode() + ').', 'luma'); }
+  if (resp.getResponseCode() !== 200) return falha_('Gemini: ' + String((j.error && j.error.message) || resp.getResponseCode()).slice(0, 160), 'luma');
   var t = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
   auditar_(u.email, 'luma', 'pergunta de ' + pergunta.length + ' caracteres');
   return { ok: true, resposta: t ? t.map(function (x) { return x.text || ''; }).join('').trim() : '' };

@@ -3172,9 +3172,9 @@ function lumaDesenha() { const b = $('#luma-msgs'); if (!b) return;
   b.scrollTop = b.scrollHeight; }
 async function lumaPerguntar(q) { q = (q || '').trim().slice(0, 300); if (!q || LUMA.busy) return; LUMA.msgs.push({ w:'eu', html:esc(q) }); LUMA.busy = true; lumaDesenha();
   const c = lumaCfg(); let r = null, aviso = '';
-  if (c.ia && AUTH.real && LUMA.ativa !== false) { try { const j = await Promise.race([dbChamar('luma', { pergunta:q, contexto:lumaResumo() }), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 25000))]);
+  if (c.ia && AUTH.real && LUMA.ativa !== false) { try { const j = await Promise.race([dbChamar('luma', { pergunta:q, contexto:lumaResumo() }), new Promise((_, no) => setTimeout(() => no(new Error('A IA demorou para responder.')), 45000))]);
       if (j && j.resposta) r = { html:esc(j.resposta).replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), pose:'sugestao' }; else aviso = 'Resposta vazia da IA.'; }
-    catch (e) { if (e && e.codigo === 'luma' && /GEMINI_API_KEY/.test(e.message)) LUMA.ativa = false; else aviso = e && e.codigo ? e.message : 'Não consegui falar com a IA agora.'; } }
+    catch (e) { if (e && e.codigo === 'luma' && /GEMINI_API_KEY/.test(e.message)) LUMA.ativa = false; else aviso = e && e.message && e.message !== 'Failed to fetch' ? e.message : 'Não consegui falar com a IA agora.'; } }
   if (!r) { await new Promise(x => setTimeout(x, 350)); const l = lumaLocal(q); r = l ? { html:l + (aviso ? `<small class="lw">${esc(aviso)} Respondi pelo modo local.</small>` : ''), pose:'otimo' } : { html:'Ainda não sei responder isso sozinha. Tente uma destas perguntas, uma placa (ex.: ' + VEH[0].placa + ') ou o nome de um condutor.' + (aviso ? `<small class="lw">${esc(aviso)}</small>` : ''), pose:'conte' }; }
   LUMA.busy = false; LUMA.msgs.push({ w:'luma', ...r }); lumaDesenha(); }
 function lumaAbrir(v) { const p = $('#luma-chat'); if (!p) return; const abre = v === undefined ? p.hidden : v; p.hidden = !abre; $('#luma-btn').classList.toggle('open', abre);

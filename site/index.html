@@ -1624,7 +1624,7 @@ const DEFAULT_ACTION = (t, act, rot) => `<button class="btn primary" data-act="$
 
 const viewVeiculos = () => listView({
   id:'veiculos', title:'Veículos', sub:'Cadastro de toda a frota. Selecione uma linha para abrir a ficha completa.',
-  actions:expBtns('veiculos') + `<button class="btn" data-act="import-veic">${ico('file')}Importar planilha</button><button class="btn" data-act="lote-doc">${ico('file')}Anexar documentos em lote</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
+  actions:expBtns('veiculos') + `<button class="btn" data-act="import-veic">${ico('file')}Importar planilha</button><button class="btn" data-act="lote-doc">${ico('file')}Anexar documentos em lote</button><button class="btn" data-act="limpa-doc">${ico('trash')}Limpar documentos</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
   defaults:{ q:'', status:'Todos', filial:'Todos', doc:'Todos', posse:'Todos', ctr:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou condutor' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Em manutenção', 'Reserva', 'Inativo'] },
@@ -2418,6 +2418,22 @@ function loteAnexar() { const tipo = ($('#lote-tipo') || {}).value, L = loteLinh
     else { DOCS.push({ id:'d' + nid(docSeq++), dono:'veiculo', ref, tipo, cat:'Documento', venc:x.venc, emissao:null, arquivo:x.f.name, semArquivo:false, arqId:ids[0] || null }); novos++; } });
   closeModal(); toast(`${L.length} documento(s) anexado(s): ${novos} novo(s), ${renov} atualizado(s).`); render(); }
 
+
+/* ----- limpar documentos de veículos em lote ----- */
+function limpaSel() { const tipo = ($('#lp-tipo') || {}).value || '', crit = ($('#lp-crit') || {}).value || 'semarq', ate = ($('#lp-ate') || {}).value, lim = ate ? new Date(ate + 'T00:00:00') : null;
+  return DOCS.filter(d => d.dono === 'veiculo' && (!tipo || d.tipo === tipo) && (crit === 'todos' || (crit === 'semarq' ? (d.semArquivo || !d.arqId) : (lim && d.venc && d.venc <= lim)))); }
+function limpaPrevia() { const el = $('#lp-prev'), b = $('#lp-go'); if (!el) return; const L = limpaSel(); const c = ($('#lp-crit') || {}).value; const dt = $('#lp-ate-w'); if (dt) dt.hidden = c !== 'venc';
+  el.innerHTML = `<p class="sub" style="margin-top:10px"><b>${L.length}</b> documento(s) serão removidos.</p>` + (L.length ? `<div class="list" style="max-height:220px;overflow:auto">${L.slice(0, 60).map(d => `<div class="row"><div class="grow"><span class="t">${esc(d.ref)} · ${esc(d.tipo)}</span><small>vence ${fmt(d.venc)} · ${d.semArquivo || !d.arqId ? 'sem arquivo' : esc(d.arquivo || '')}</small></div></div>`).join('')}${L.length > 60 ? `<div class="row"><small>e mais ${L.length - 60}…</small></div>` : ''}</div>` : '');
+  if (b) { b.disabled = !L.length; b.textContent = L.length ? `Remover ${L.length} documento(s)` : 'Remover'; } }
+function modalLimpa() { const tipos = [...new Set(DOCS.filter(d => d.dono === 'veiculo').map(d => d.tipo))].sort();
+  openModal(`<h2>Limpar documentos de veículos</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Remove só o registro no sistema. Os arquivos que já estão no Drive não são apagados.</p>
+    <div class="form-grid"><label class="field">Tipo de documento<select id="lp-tipo"><option value="">Todos os tipos</option>${tipos.map(t => `<option>${esc(t)}</option>`).join('')}</select></label>
+    <label class="field">O que remover<select id="lp-crit"><option value="semarq">Os que estão sem arquivo anexado</option><option value="venc">Os vencidos até uma data</option><option value="todos">Todos desse tipo</option></select></label>
+    <label class="field full" id="lp-ate-w" hidden>Vencidos até<input class="plain" id="lp-ate" type="date"></label></div><div id="lp-prev"></div>
+    <div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button type="button" class="btn danger" id="lp-go" data-act="limpa-ok" disabled>Remover</button></div>`, true); limpaPrevia(); }
+document.addEventListener('change', e => { if (/^lp-/.test(e.target.id || '')) limpaPrevia(); });
+function limpaRemover() { const L = limpaSel(); if (!L.length) return; const ids = new Set(L.map(d => d.id)); for (let i = DOCS.length - 1; i >= 0; i--) if (ids.has(DOCS[i].id)) DOCS.splice(i, 1); closeModal(); toast(L.length + ' documento(s) removido(s).'); render(); }
+
 /* ----- remover documento ----- */
 function confirmarRemocao(id) {
   const d = DOCS.find(x => x.id === id); if (!d) return;
@@ -2951,6 +2967,8 @@ document.addEventListener('click', e => {
     else if (k === 'doc-rm') confirmarRemocao(a.dataset.id);
     else if (k === 'arq-reenviar') { const x = ARQ[a.dataset.id]; if (x && x.__f) { closeModal(); toast('Enviando de novo ao Drive…'); dbEnviarArquivo(a.dataset.id, x.__f, x.__ctx); } }
     else if (k === 'lote-doc') modalLote();
+    else if (k === 'limpa-doc') modalLimpa();
+    else if (k === 'limpa-ok') limpaRemover();
     else if (k === 'lote-ok') loteAnexar();
     else if (k === 'cond-rm') { const c = COND.find(x => x.id === a.dataset.id); if (c) { const emUso = USO.some(u => u.condutorId === c.id && !u.retorno), vs = VEH.filter(v => v.condutorId === c.id), nd = DOCS.filter(d => d.dono === 'condutor' && d.ref === c.id).length;
       openModal(`<h2>Remover condutor?</h2><p><b>${esc(c.nome)}</b> · matrícula ${esc(c.matricula)}</p>` + (emUso ? '<div class="aviso">Este condutor está com um veículo em uso. Registre o retorno antes de remover.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Fechar</button></div>' : `<div class="aviso">O cadastro${nd ? ' e ' + nd + ' documento(s)' : ''} serão apagados${vs.length ? '; o condutor será desvinculado de ' + esc(vs.map(v => v.placa).join(', ')) : ''}. Multas, checklists e usos antigos continuam no histórico como “Condutor removido”. Se ele apenas saiu da empresa, prefira mudar a Situação para Desligado.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="cond-rm-ok" data-id="${c.id}">Remover</button></div>`)); } }
@@ -3251,7 +3269,7 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
 const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };

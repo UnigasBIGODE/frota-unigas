@@ -2397,9 +2397,12 @@ const MES_FINAL = { 1:7, 2:7, 3:8, 4:8, 5:9, 6:9, 7:10, 8:10, 9:11, 0:12 };
 const placaDoNome = n => { const m = String(n).toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/); return m ? m[0] : ''; };
 const vencPorPlaca = (placa, ano) => { const mes = MES_FINAL[+placa.slice(-1)]; return new Date(ano, mes, 0); };
 function loteLinhas() { const fs = [...($('#lote-arq') ? $('#lote-arq').files : [])], ano = +($('#lote-ano') || {}).value || 2026, out = [];
-  fs.forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl); out.push({ f, pl, v, venc: v ? vencPorPlaca(v.placa.replace('-', ''), ano) : null }); }); return out; }
-function lotePrevia() { const el = $('#lote-prev'); if (!el) return; const L = loteLinhas(); const ok = L.filter(x => x.v);
-  el.innerHTML = !L.length ? '' : `<div class="list" style="margin-top:12px;max-height:260px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.v ? `${esc(x.v.placa)} · ${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v ? 'ok' : 'crit'}">${x.v ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;
+  const copia = n => (n.match(/\(\d+\)/g) || []).length;
+  fs.slice().sort((a, b) => copia(a.name) - copia(b.name) || a.name.localeCompare(b.name)).forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl), yr = (f.name.match(/(?:^|[^0-9])(20\d\d)(?![0-9])/) || [])[1];
+    let motivo = ''; if (yr && +yr !== ano) motivo = `o nome indica ${yr}, e o ano escolhido é ${ano}`; else if (v && out.some(o => o.v === v && !o.motivo)) motivo = 'placa repetida (usei o arquivo sem “(1)” no nome)';
+    out.push({ f, pl, v, motivo, venc: v ? vencPorPlaca(v.placa.replace('-', ''), ano) : null }); }); return out; }
+function lotePrevia() { const el = $('#lote-prev'); if (!el) return; const L = loteLinhas(); const ok = L.filter(x => x.v && !x.motivo);
+  el.innerHTML = !L.length ? '' : `<p class="sub" style="margin-top:10px"><b>${ok.length}</b> para anexar · ${L.length - ok.length} ignorado(s)</p><div class="list" style="margin-top:12px;max-height:300px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.motivo ? `Ignorado: ${esc(x.motivo)}` : x.v ? `${esc(x.v.placa)} · ${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v && !x.motivo ? 'ok' : 'crit'}">${x.v && !x.motivo ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;
   const b = $('#lote-go'); if (b) { b.disabled = !ok.length; b.textContent = ok.length ? `Anexar ${ok.length} arquivo(s)` : 'Anexar'; } }
 function modalLote() {
   openModal(`<h2>Anexar documentos em lote</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Escolha os PDFs. A placa é lida do nome do arquivo e o vencimento segue o final da placa: 1 e 2 julho · 3 e 4 agosto · 5 e 6 setembro · 7 e 8 outubro · 9 novembro · 0 dezembro (último dia do mês).</p>
@@ -2409,7 +2412,7 @@ function modalLote() {
     <div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button type="button" class="btn primary" id="lote-go" data-act="lote-ok" disabled>Anexar</button></div>`, true); }
 document.addEventListener('change', e => { if (e.target.id === 'lote-arq' || e.target.id === 'lote-ano') lotePrevia(); });
 document.addEventListener('input', e => { if (e.target.id === 'lote-ano') lotePrevia(); });
-function loteAnexar() { const tipo = ($('#lote-tipo') || {}).value, L = loteLinhas().filter(x => x.v); if (!tipo || !L.length) return; let novos = 0, renov = 0;
+function loteAnexar() { const tipo = ($('#lote-tipo') || {}).value, L = loteLinhas().filter(x => x.v && !x.motivo); if (!tipo || !L.length) return; let novos = 0, renov = 0;
   L.forEach(x => { const ref = x.v.placa, ids = registrarArquivos([x.f], { placa:ref, cat:'Documentos' }), ex = DOCS.find(d => d.dono === 'veiculo' && d.ref === ref && d.tipo === tipo);
     if (ex) { ex.venc = x.venc; ex.arquivo = x.f.name; ex.semArquivo = false; ex.arqId = ids[0]; renov++; }
     else { DOCS.push({ id:'d' + nid(docSeq++), dono:'veiculo', ref, tipo, cat:'Documento', venc:x.venc, emissao:null, arquivo:x.f.name, semArquivo:false, arqId:ids[0] || null }); novos++; } });

@@ -222,13 +222,16 @@ function arquivo_(u, req) {
   if (bytes.length > 20 * 1024 * 1024) return falha_('Arquivo acima de 20 MB.');
   var nome = String(req.nome || 'arquivo').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
   var limpa = function (t, n) { return String(t || '').replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, ' ').trim().slice(0, n); };
+  var lockA = LockService.getScriptLock(); lockA.waitLock(25000); var f;
+  try {
   var raiz = pastaRaiz_(), placa = String(req.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), colab = limpa(req.colaborador, 60), cat = limpa(req.categoria, 40) || 'Documentos', pasta, ctx = '';
   /* Veículos/PLACA/Categoria  ou  Colaboradores/Nome/Categoria; sem vínculo, cai em uma pasta geral */
   if (placa) { pasta = sub_(sub_(sub_(raiz, 'Veículos'), placa), cat); ctx = 'Veículo ' + placa; }
   else if (colab) { pasta = sub_(sub_(sub_(raiz, 'Colaboradores'), colab), cat); ctx = 'Colaborador ' + colab; }
   else pasta = sub_(raiz, limpa(req.pasta, 60) || 'Geral');
-  var f = pasta.createFile(Utilities.newBlob(bytes, req.tipo || 'application/octet-stream', nome));
+  f = pasta.createFile(Utilities.newBlob(bytes, req.tipo || 'application/octet-stream', nome));
   try { f.setDescription((ctx ? ctx + ' · ' : '') + cat + ' · enviado por ' + u.email); } catch (e) {}
+  } finally { lockA.releaseLock(); }
   auditar_(u.email, 'arquivo', nome + ' (' + bytes.length + ' bytes)');
   return { ok: true, id: f.getId(), url: f.getUrl(), nome: f.getName() };
 }

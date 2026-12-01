@@ -2163,7 +2163,7 @@ function abrirArquivo(id, name) {
       .catch(e => { const o = $('#arq-corpo'); if (o) o.textContent = 'Não foi possível abrir o arquivo: ' + e.message; });
     return; }
   if (a && /^image\//.test(a.type) && a.url) corpo = `<img src="${a.url}" alt="${esc(a.name)}" style="max-width:100%;max-height:60vh;border-radius:8px;display:block;margin:0 auto">${AUTH.real ? '<div class="aviso" style="margin-top:10px">Enviando ao Google Drive…</div>' : '<div class="aviso" style="margin-top:10px">Modo demonstração: o arquivo não é guardado.</div>'}`;
-  else if (a) corpo = `<div class="aviso">Arquivo <b>${esc(a.name)}</b> (${Math.max(1, Math.round(a.size / 1024))} KB) sem cópia no Drive (o envio falhou ou o banco não estava conectado). Anexe-o novamente.</div>`;
+  else if (a) corpo = `<div class="aviso">Arquivo <b>${esc(a.name)}</b> (${Math.max(1, Math.round(a.size / 1024))} KB) sem cópia no Drive.${a.erro ? ' Motivo do último envio: <b>' + esc(a.erro) + '</b>.' : ' O envio falhou ou o banco não estava conectado.'}</div>${a.__f ? `<div class="modal-actions" style="justify-content:flex-start"><button class="btn primary" data-act="arq-reenviar" data-id="${esc(id)}">Tentar enviar de novo</button></div>` : '<p class="sub">Anexe o arquivo novamente no documento.</p>'}`;
   else corpo = `<div class="aviso">Arquivo de demonstração (<b>${esc(name)}</b>), sem conteúdo real.</div>`;
   openModal(`<h2>${esc(a ? a.name : name)}</h2>${corpo}<div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`);
 }
@@ -2945,6 +2945,7 @@ document.addEventListener('click', e => {
     else if (k === 'edit-veic') modalEditVeiculo(a.dataset.placa);
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
     else if (k === 'doc-rm') confirmarRemocao(a.dataset.id);
+    else if (k === 'arq-reenviar') { const x = ARQ[a.dataset.id]; if (x && x.__f) { closeModal(); toast('Enviando de novo ao Drive…'); dbEnviarArquivo(a.dataset.id, x.__f, x.__ctx); } }
     else if (k === 'lote-doc') modalLote();
     else if (k === 'lote-ok') loteAnexar();
     else if (k === 'cond-rm') { const c = COND.find(x => x.id === a.dataset.id); if (c) { const emUso = USO.some(u => u.condutorId === c.id && !u.retorno), vs = VEH.filter(v => v.condutorId === c.id), nd = DOCS.filter(d => d.dono === 'condutor' && d.ref === c.id).length;
@@ -3430,11 +3431,15 @@ function dbEncolher(f) { return new Promise(res => {
     im.src = u; } catch (_) { fim(f); } }); }
 function dbEnviarArquivo(id, f, ctx) { ctx = ctx || {};
   if (!DB.pronto) { if (!DB.avisouArq) { DB.avisouArq = true; toast('O arquivo vale só nesta sessão: conecte o banco para guardá-lo no Drive.'); } return; }
+  if (ARQ[id]) { ARQ[id].__f = f; ARQ[id].__ctx = ctx; ARQ[id].erro = ''; }
   DB.envios++; dbEstado('pend', 'Enviando arquivo ao Drive…');
-  dbEncolher(f).then(g => { if (g.size > 15 * 1024 * 1024) throw new Error('arquivo acima de 15 MB'); return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('leitura falhou')); r.onload = () => ok([g, String(r.result).split(',')[1] || '']); r.readAsDataURL(g); }); })
-    .then(([g, b64]) => dbChamar('arquivo', { nome:g.name || f.name, tipo:g.type || f.type || 'application/octet-stream', base64:b64, pasta:/^image\//.test(g.type) ? 'Imagens' : 'Documentos', placa:ctx.placa || '', colaborador:ctx.colab ? (condBy(ctx.colab).nome || '') : '', colaboradorId:ctx.colab || '', categoria:ctx.cat || '' }).then(r => { const a = ARQ[id]; if (a) { a.url = r.url; a.driveId = r.id; a.size = g.size; a.type = g.type || a.type; } }))
-    .catch(e => { toast('Não foi possível enviar “' + f.name + '” ao Drive: ' + e.message + '.'); })
-    .then(() => { DB.envios--; dbAgendar(); if (!DB.envios && !DB.salvando && DB.estado === 'pend' && !dbPendentes().length) dbEstado('ok', 'Tudo salvo.'); });
+  /* envios um de cada vez (evita corrida na criação das pastas) e com 2 novas tentativas */
+  DB.fila = (DB.fila || Promise.resolve()).then(() => dbEnviarUm(id, f, ctx, 0)).then(() => { DB.envios--; dbAgendar(); if (!DB.envios && !DB.salvando && DB.estado === 'pend' && !dbPendentes().length) dbEstado('ok', 'Tudo salvo.'); });
+}
+function dbEnviarUm(id, f, ctx, n) {
+  return dbEncolher(f).then(g => { if (g.size > 15 * 1024 * 1024) { const e = new Error('arquivo acima de 15 MB'); e.final = true; throw e; } return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('leitura falhou')); r.onload = () => ok([g, String(r.result).split(',')[1] || '']); r.readAsDataURL(g); }); })
+    .then(([g, b64]) => dbChamar('arquivo', { nome:g.name || f.name, tipo:g.type || f.type || 'application/octet-stream', base64:b64, pasta:/^image\//.test(g.type) ? 'Imagens' : 'Documentos', placa:ctx.placa || '', colaborador:ctx.colab ? (condBy(ctx.colab).nome || '') : '', colaboradorId:ctx.colab || '', categoria:ctx.cat || '' }).then(r => { const a = ARQ[id]; if (a) { a.url = r.url; a.driveId = r.id; a.size = g.size; a.type = g.type || a.type; a.erro = ''; } }))
+    .catch(e => { if (n < 2 && !e.final && e.codigo !== 'perm' && e.codigo !== 'sessao') return new Promise(r => setTimeout(r, 1500 * (n + 1))).then(() => dbEnviarUm(id, f, ctx, n + 1)); if (ARQ[id]) ARQ[id].erro = e.message || 'falha desconhecida'; toast('Não foi possível enviar “' + f.name + '” ao Drive: ' + e.message + '.'); });
 }
 function dbVerificar() {
   if (!dbCfg().url || AUTH.demo || AUTH.expirou || !AUTH.token) return;

@@ -3392,7 +3392,7 @@ function dbLinhas(t) {
 }
 const dbHash = t => dbLinhas(t).join('\n');
 const dbRev = s => JSON.parse(s, (k, v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) ? new Date(v) : v);
-function dbChip() { const el = $('#sync'); if (!el) return; const m = { local:['', 'Modo demonstração'], conectando:['pend', 'Conectando…'], ok:['ok', 'Banco sincronizado'], pend:['pend', DB.envios ? 'Enviando arquivo…' : 'Salvando…'], erro:['erro', 'Sem conexão com o banco'], aguarda:['aguarda', 'Banco vazio'] }[DB.estado] || ['', ''];
+function dbChip() { const el = $('#sync'); if (!el) return; const m = { local:['', 'Modo demonstração'], conectando:['pend', 'Conectando…'], ok:['ok', 'Banco sincronizado'], pend:['pend', DB.envios ? (DB.envios > 1 ? 'Enviando arquivos… faltam ' + DB.envios : 'Enviando arquivo…') : 'Salvando…'], erro:['erro', 'Sem conexão com o banco'], aguarda:['aguarda', 'Banco vazio'] }[DB.estado] || ['', ''];
   el.className = 'sync ' + m[0]; el.title = DB.msg || m[1]; el.innerHTML = '<i></i><span>' + esc(m[1]) + '</span>'; }
 function dbEstado(e, msg) { DB.estado = e; DB.msg = msg || ''; const rb = $('#rbar'); if (rb) rb.classList.toggle('go', e === 'conectando'); dbChip(); const o = $('#db-status'); if (o) o.textContent = msg || ''; }
 function dbMax(arr, re) { return arr.reduce((m, x) => { const r = re.exec(String(x.id)); return r ? Math.max(m, +r[1]) : m; }, 0); }

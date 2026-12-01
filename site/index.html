@@ -898,6 +898,20 @@ body.nav-min .brand #brand-logo{display:none}
 body.nav-min .brand .brand-mini{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgb(227 6 19/8%);animation:nc-scale-in .3s cubic-bezier(.2,.8,.2,1)}
 body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .side{will-change:width;contain:layout style}
+.mr-auto{margin-right:auto}
+@supports (appearance:base-select){
+ select,select::picker(select){appearance:base-select}
+ select{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:1.2}
+ select>button{display:none}
+ select::picker-icon{color:var(--muted);transition:rotate .2s var(--ease)}select:open::picker-icon{rotate:180deg}
+ select::picker(select){border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff);color:var(--ink);padding:6px;margin-top:6px;box-shadow:0 18px 40px -14px rgb(16 24 40/28%);max-height:min(320px,50vh);opacity:0;transform:translateY(-6px);transition:opacity .18s,transform .18s var(--ease),overlay .18s allow-discrete,display .18s allow-discrete}
+ select:open::picker(select){opacity:1;transform:none}
+ @starting-style{select:open::picker(select){opacity:0;transform:translateY(-6px)}}
+ select option{padding:9px 12px;border-radius:10px;font-size:14px;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:8px}
+ select option::checkmark{order:1;margin-left:auto;color:var(--accent)}
+ select option:hover,select option:focus-visible{background:var(--accent-soft);outline:0}
+ select option:checked{background:var(--accent-soft);font-weight:600}
+}
 </style>
 </head>
 <body>
@@ -1258,7 +1272,7 @@ function nivel(dias, chave) {
 const HID = { VEH:[], COND:[], DOCS:[], MULTAS:[], CHECK:[], MANUT:[], OCORR:[], USO:[], LOG:[] };   // registros de outras filiais enquanto o filtro global está ativo
 let FIL = 'Todas';
 const vehBy = p => VEH.find(v => v.placa === p) || HID.VEH.find(v => v.placa === p);
-const condBy = id => COND.find(c => c.id === id) || HID.COND.find(c => c.id === id) || (id && typeof AUTH !== 'undefined' && AUTH.real && AUTH.usuario && !AUTH.usuario.filiais.includes('*') ? { id, nome:'Condutor de outra filial', matricula:'—', cpf:'', cargo:'', telefone:'', email:'', filial:'', status:'Ativo', cnh:'', cat:'', validade:null, outra:true } : undefined);
+const condBy = id => COND.find(c => c.id === id) || HID.COND.find(c => c.id === id) || (id ? { id, nome:(typeof AUTH !== 'undefined' && AUTH.real && AUTH.usuario && !AUTH.usuario.filiais.includes('*') ? 'Condutor de outra filial' : 'Condutor removido'), matricula:'—', cpf:'', cargo:'', telefone:'', email:'', filial:'', status:'Desligado', cnh:'', cat:'', validade:null, outra:true } : undefined);
 const ownerLabel = d => d.dono === 'veiculo' ? `${d.ref} · ${vehBy(d.ref).marca} ${vehBy(d.ref).modelo}` : condBy(d.ref).nome;
 const ownerHash = d => d.dono === 'veiculo' ? '#veiculo-' + d.ref : '#condutor-' + d.ref;
 function prazos() {
@@ -2156,7 +2170,7 @@ function abrirArquivo(id, name) {
 const optV = sel => VEH.map(v => `<option value="${v.placa}"${v.placa === sel ? ' selected' : ''}>${v.placa} · ${esc(v.marca)} ${esc(v.modelo)}</option>`).join('');
 const optC = sel => COND.filter(c => c.status !== 'Desligado' || c.id === sel).map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)} (${c.matricula})</option>`).join('');
 const optL = (arr, sel) => arr.map(x => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
-const acoesForm = rot => `<div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${rot}</button></div>`;
+const acoesForm = (rot, extra) => `<div class="err" id="f-err" role="alert"></div><div class="modal-actions">${extra || ''}<button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${rot}</button></div>`;
 function cpfValido(c) { c = String(c).replace(/\D/g, ''); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
   for (let t = 9; t < 11; t++) { let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i); if (((s * 10) % 11) % 10 !== +c[t]) return false; } return true; }
 const cpfEmUso = (cpf, ignorar) => COND.some(x => x !== ignorar && x.cpf.replace(/\D/g, '') === cpf);
@@ -2368,12 +2382,12 @@ function modalEditCondutor(id) {
   const c = condBy(id); if (!c) return;
   openModal(`<h2>Editar condutor</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Matrícula ${c.matricula} (não pode ser alterada)</p><form data-form="cond-edit" data-id="${c.id}" novalidate><div class="form-grid">
     <label class="field full">Nome completo<input class="plain" name="nome" value="${esc(c.nome)}"></label>
-    <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf === '—' ? '' : c.cpf}" placeholder="000.000.000-00" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${esc(c.tel)}"></label>
-    <label class="field full">E-mail<input class="plain" name="email" value="${esc(c.email)}"></label>
+    <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf === '—' ? '' : c.cpf}" placeholder="000.000.000-00" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${c.tel === '—' ? '' : esc(c.tel)}"></label>
+    <label class="field full">E-mail<input class="plain" name="email" value="${c.email === '—' ? '' : esc(c.email)}" autocomplete="off"></label>
     <label class="field">Cargo<input class="plain" name="cargo" value="${esc(c.cargo)}"></label><label class="field">Situação<select name="status">${optL(COND_ST, c.status)}</select></label>
     <label class="field">Filial<select name="filial">${optL(FILIAIS, c.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, c.cc)}</select></label>
     <label class="field">Nº da CNH<input class="plain" name="cnhNum" value="${esc(c.cnhNum)}"></label><label class="field">Categoria da CNH<select name="cnhCat">${optCat(c.cnhCat)}</select></label></div>
-    <div class="aviso">A validade da CNH é informada em “Renovar CNH”, na aba Documentos (para quem ainda não tem CNH cadastrada, use “Adicionar documento” e escolha CNH).</div>${acoesForm('Salvar alterações')}</form>`, true);
+    <div class="aviso">A validade da CNH é informada em “Renovar CNH”, na aba Documentos (para quem ainda não tem CNH cadastrada, use “Adicionar documento” e escolha CNH).</div>${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="cond-rm" data-id="${c.id}">Remover condutor</button>`)}</form>`, true);
 }
 
 /* ----- remover documento ----- */
@@ -2907,6 +2921,11 @@ document.addEventListener('click', e => {
     else if (k === 'edit-veic') modalEditVeiculo(a.dataset.placa);
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
     else if (k === 'doc-rm') confirmarRemocao(a.dataset.id);
+    else if (k === 'cond-rm') { const c = COND.find(x => x.id === a.dataset.id); if (c) { const emUso = USO.some(u => u.condutorId === c.id && !u.retorno), vs = VEH.filter(v => v.condutorId === c.id), nd = DOCS.filter(d => d.dono === 'condutor' && d.ref === c.id).length;
+      openModal(`<h2>Remover condutor?</h2><p><b>${esc(c.nome)}</b> · matrícula ${esc(c.matricula)}</p>` + (emUso ? '<div class="aviso">Este condutor está com um veículo em uso. Registre o retorno antes de remover.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Fechar</button></div>' : `<div class="aviso">O cadastro${nd ? ' e ' + nd + ' documento(s)' : ''} serão apagados${vs.length ? '; o condutor será desvinculado de ' + esc(vs.map(v => v.placa).join(', ')) : ''}. Multas, checklists e usos antigos continuam no histórico como “Condutor removido”. Se ele apenas saiu da empresa, prefira mudar a Situação para Desligado.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="cond-rm-ok" data-id="${c.id}">Remover</button></div>`)); } }
+    else if (k === 'cond-rm-ok') { const i = COND.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const c = COND[i]; VEH.forEach(v => { if (v.condutorId === c.id) v.condutorId = null; });
+      for (let j = DOCS.length - 1; j >= 0; j--) if (DOCS[j].dono === 'condutor' && DOCS[j].ref === c.id) DOCS.splice(j, 1);
+      COND.splice(i, 1); closeModal(); toast('Condutor removido.'); if (/^#condutor-/.test(location.hash)) location.hash = '#condutores'; render(); } }
     else if (k === 'doc-rm-ok') { const i = DOCS.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const t = DOCS[i].tipo; DOCS.splice(i, 1); closeModal(); toast(t + ' removido.'); render(); } }
     else if (k === 'arq') abrirArquivo(a.dataset.id, a.dataset.name);
     else if (k === 'rel') abrirRelatorio(a.dataset.k);
@@ -3201,7 +3220,7 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
 const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
@@ -3304,12 +3323,12 @@ function viewUsuarios() {
 function modalUsuario(id) { const u = id ? USR.lista.find(x => x.id === id) : null, todas = !!u && u.filiais.includes('*');
   openModal(`<h2>${u ? 'Editar usuário' : 'Novo usuário'}</h2><form data-lf="usuario" data-id="${esc(id || '')}"><div class="form-grid">
     <label class="field full">Nome<input class="plain" name="nome" required maxlength="80" value="${esc(u ? u.nome : '')}"></label>
-    <label class="field full">E-mail (é o login)<input class="plain" name="email" type="email" required value="${esc(u ? u.email : '')}"${u ? ' readonly' : ''}></label>
+    <label class="field full">E-mail (é o login)<input class="plain" name="email" type="email" required value="${esc(u ? u.email : '')}" autocomplete="off"></label>
     <label class="field">Perfil<select name="perfil">${Object.keys(PERFIL_NOME).map(k => `<option value="${k}"${u && u.perfil === k ? ' selected' : k === 'consulta' && !u ? ' selected' : ''}>${PERFIL_NOME[k]}</option>`).join('')}</select></label>
     ${u ? `<label class="field">Situação<select name="ativo"><option value="1"${u.ativo ? ' selected' : ''}>Ativo</option><option value="0"${u.ativo ? '' : ' selected'}>Desativado</option></select></label>` : '<span></span>'}
     <div class="field full"><span>Filiais com acesso</span><div class="chk-grid"><label class="lg-chk"><input type="checkbox" name="todas"${todas || !u ? '' : ''}${todas ? ' checked' : ''}> Todas as filiais</label>${TODAS_FILIAIS.map(f => `<label class="lg-chk"><input type="checkbox" name="fil" value="${esc(f)}"${u && !todas && u.filiais.includes(f) ? ' checked' : ''}> ${esc(f)}</label>`).join('')}</div></div></div>
     <p class="sub" id="usr-desc">${esc(PERFIL_DESC[u ? u.perfil : 'consulta'])}</p><div class="err" id="f-err" role="alert"></div>
-    <div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${u ? 'Salvar' : 'Criar usuário'}</button></div></form>`); }
+    <div class="modal-actions">${u && AUTH.usuario && u.id !== AUTH.usuario.id ? `<button type="button" class="btn danger mr-auto" data-act="usr-rm" data-id="${esc(u.id)}">Remover usuário</button>` : ''}<button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${u ? 'Salvar' : 'Criar usuário'}</button></div></form>`); }
 function modalSenhaProv(nome, email, senha, titulo) { openModal(`<h2>${esc(titulo)}</h2><p>Repasse estes dados a <b>${esc(nome)}</b> por um canal seguro. A senha provisória <b>não será mostrada de novo</b> e precisa ser trocada no primeiro acesso.</p>
   <div class="list"><div class="row"><div class="grow"><small>Login</small><span class="t">${esc(email)}</span></div></div><div class="row"><div class="grow"><small>Senha provisória</small><span class="t" style="font-family:monospace;font-size:17px;letter-spacing:.04em" id="senha-prov">${esc(senha)}</span></div><button class="btn sm" data-act="senha-copiar" data-v="${esc(senha)}">Copiar</button></div></div>
   <div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`); }
@@ -3422,6 +3441,8 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act]
   else if (k === 'sair') authSair(); else if (k === 'conta') modalConta();
   else if (k === 'usr-novo') { if (USR.lista) modalUsuario(''); } else if (k === 'usr-edit') modalUsuario(a.dataset.id);
   else if (k === 'usr-reset') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); if (u) openModal(`<h2>Redefinir senha?</h2><div class="aviso">Gera uma senha provisória para <b>${esc(u.nome)}</b> e encerra as sessões abertas dela.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="usr-reset-ok" data-id="${esc(u.id)}">Redefinir</button></div>`); }
+  else if (k === 'usr-rm') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); if (u) openModal(`<h2>Remover usuário?</h2><div class="aviso"><b>${esc(u.nome)}</b> (${esc(u.email)}) perde o acesso ao sistema agora e as sessões abertas são encerradas. Os dados da frota não são afetados. Para só bloquear o acesso por um tempo, use “Desativado” em Editar.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="usr-rm-ok" data-id="${esc(u.id)}">Remover</button></div>`); }
+  else if (k === 'usr-rm-ok') { dbChamar('usuarios', { op:'remover', id:a.dataset.id }).then(() => { USR.lista = null; usrCarregar(); closeModal(); toast('Usuário removido.'); }).catch(err => toast(err.message)); }
   else if (k === 'usr-reset-ok') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); dbChamar('usuarios', { op:'redefinir', id:a.dataset.id }).then(j => modalSenhaProv(u.nome, u.email, j.senhaProvisoria, 'Senha redefinida')).catch(err => toast(err.message)); }
   else if (k === 'usr-aud') dbChamar('auditoria', { limite:100 }).then(j => { USR.aud = j.registros; rerenderKeepScroll(); }).catch(err => toast(err.message));
   else if (k === 'lg-ver') { const i = a.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; a.setAttribute('aria-label', i.type === 'password' ? 'Mostrar senha' : 'Ocultar senha'); }

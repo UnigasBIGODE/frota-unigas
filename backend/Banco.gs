@@ -267,9 +267,24 @@ function admUsuarios_(u, req) {
       if (alvo.perfil === 'admin' && alvo.ativo && (perfil !== 'admin' || !ativo) && admins.length < 2) return falha_('Precisa existir ao menos um administrador ativo.');
       if (alvo.id === u.id && (perfil !== 'admin' || !ativo)) return falha_('Você não pode remover o seu próprio acesso de administrador.');
       var nomeNovo = d.nome !== undefined ? String(d.nome).trim() : alvo.nome; if (!nomeNovo) return falha_('Informe o nome.');
+      var emailNovo = d.email !== undefined ? String(d.email).trim().toLowerCase() : String(alvo.email).toLowerCase(), mudouEmail = emailNovo !== String(alvo.email).toLowerCase();
+      if (mudouEmail) {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailNovo)) return falha_('Informe um e-mail válido.');
+        if (todos.some(function (x) { return x.id !== alvo.id && String(x.email).toLowerCase() === emailNovo; })) return falha_('Já existe um usuário com este e-mail.');
+        alvo.email = emailNovo;
+      }
+      var perfilAntes = alvo.perfil;
       alvo.nome = nomeNovo; alvo.perfil = perfil; alvo.ativo = ativo; alvo.filiais = fil2; salvaUsuario_(alvo);
-      if (!ativo || perfil !== u.perfil) encerraSessoes_(alvo.id, null);
+      if (!ativo || perfil !== perfilAntes || mudouEmail) encerraSessoes_(alvo.id, alvo.id === u.id ? sha_(String(req.token)) : null);
       auditar_(u.email, 'usuario_editado', alvo.email + ' -> ' + perfil + (ativo ? '' : ' (desativado)')); return { ok: true, usuario: publico_(alvo) };
+    }
+    if (op === 'remover') {
+      if (alvo.id === u.id) return falha_('Você não pode remover o seu próprio usuário.');
+      if (alvo.perfil === 'admin' && alvo.ativo && admins.length < 2) return falha_('Precisa existir ao menos um administrador ativo.');
+      var shU = SpreadsheetApp.getActive().getSheetByName(ABA_USU), nU = shU.getLastRow() - 1, idsU = nU > 0 ? shU.getRange(2, 1, nU, 1).getValues() : [];
+      for (var k = 0; k < idsU.length; k++) { if (String(idsU[k][0]) === String(alvo.id)) { shU.deleteRow(k + 2); break; } }
+      encerraSessoes_(alvo.id, null);
+      auditar_(u.email, 'usuario_removido', alvo.email); return { ok: true };
     }
     if (op === 'redefinir') {
       var t2 = senhaTemp_(); alvo.salt = aleat_(16); alvo.hash = hashSenha_(t2, alvo.salt); alvo.trocarSenha = true; alvo.tentativas = 0; alvo.bloqueadoAte = 0; salvaUsuario_(alvo); encerraSessoes_(alvo.id, null);

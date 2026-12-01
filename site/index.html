@@ -2163,6 +2163,7 @@ function abrirArquivo(id, name) {
       .catch(e => { const o = $('#arq-corpo'); if (o) o.textContent = 'Não foi possível abrir o arquivo: ' + e.message; });
     return; }
   if (a && /^image\//.test(a.type) && a.url) corpo = `<img src="${a.url}" alt="${esc(a.name)}" style="max-width:100%;max-height:60vh;border-radius:8px;display:block;margin:0 auto">${AUTH.real ? '<div class="aviso" style="margin-top:10px">Enviando ao Google Drive…</div>' : '<div class="aviso" style="margin-top:10px">Modo demonstração: o arquivo não é guardado.</div>'}`;
+  else if (a && a.enviando) corpo = `<div class="aviso">O arquivo <b>${esc(a.name)}</b> ainda está sendo enviado ao Drive. Feche e abra de novo em alguns segundos.</div>`;
   else if (a) corpo = `<div class="aviso">Arquivo <b>${esc(a.name)}</b> (${Math.max(1, Math.round(a.size / 1024))} KB) sem cópia no Drive.${a.erro ? ' Motivo do último envio: <b>' + esc(a.erro) + '</b>.' : ' O envio falhou ou o banco não estava conectado.'}</div>${a.__f ? `<div class="modal-actions" style="justify-content:flex-start"><button class="btn primary" data-act="arq-reenviar" data-id="${esc(id)}">Tentar enviar de novo</button></div>` : '<p class="sub">Anexe o arquivo novamente no documento.</p>'}`;
   else corpo = `<div class="aviso">Arquivo de demonstração (<b>${esc(name)}</b>), sem conteúdo real.</div>`;
   openModal(`<h2>${esc(a ? a.name : name)}</h2>${corpo}<div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`);
@@ -3431,10 +3432,10 @@ function dbEncolher(f) { return new Promise(res => {
     im.src = u; } catch (_) { fim(f); } }); }
 function dbEnviarArquivo(id, f, ctx) { ctx = ctx || {};
   if (!DB.pronto) { if (!DB.avisouArq) { DB.avisouArq = true; toast('O arquivo vale só nesta sessão: conecte o banco para guardá-lo no Drive.'); } return; }
-  if (ARQ[id]) { ARQ[id].__f = f; ARQ[id].__ctx = ctx; ARQ[id].erro = ''; }
+  if (ARQ[id]) { ARQ[id].__f = f; ARQ[id].__ctx = ctx; ARQ[id].erro = ''; ARQ[id].enviando = true; }
   DB.envios++; dbEstado('pend', 'Enviando arquivo ao Drive…');
   /* envios um de cada vez (evita corrida na criação das pastas) e com 2 novas tentativas */
-  DB.fila = (DB.fila || Promise.resolve()).then(() => dbEnviarUm(id, f, ctx, 0)).then(() => { DB.envios--; dbAgendar(); if (!DB.envios && !DB.salvando && DB.estado === 'pend' && !dbPendentes().length) dbEstado('ok', 'Tudo salvo.'); });
+  DB.fila = (DB.fila || Promise.resolve()).then(() => dbEnviarUm(id, f, ctx, 0)).then(() => { if (ARQ[id]) ARQ[id].enviando = false; DB.envios--; dbAgendar(); if (!DB.envios && !DB.salvando && DB.estado === 'pend' && !dbPendentes().length) dbEstado('ok', 'Tudo salvo.'); });
 }
 function dbEnviarUm(id, f, ctx, n) {
   return dbEncolher(f).then(g => { if (g.size > 15 * 1024 * 1024) { const e = new Error('arquivo acima de 15 MB'); e.final = true; throw e; } return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('leitura falhou')); r.onload = () => ok([g, String(r.result).split(',')[1] || '']); r.readAsDataURL(g); }); })

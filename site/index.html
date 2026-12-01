@@ -1247,7 +1247,7 @@ for (let i = 0; i < 14; i++) { const v = pick(VEH); const o = pick(OCORR_T);
 /* =====================================================================
    Regras: configuração, níveis de alerta, prazos
    ===================================================================== */
-const CAT_DOCS = ['CRLV (licenciamento)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo', 'CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico', 'Contrato de locação', 'Prazo de multa', 'Manutenção'];
+const CAT_DOCS = ['CRLV (licenciamento)', 'CSV (inspeção GNV)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo', 'CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico', 'Contrato de locação', 'Prazo de multa', 'Manutenção'];
 const DIAS_OPC = [90, 60, 30, 15, 7, 3, 1];
 const CFG = { email:true, emailDest:'frota@empresa-exemplo.com.br', hora:'07:00', kmAntes:1000,
   padrao:{ dias:[30, 15, 7, 1], dia0:true, pos:true, repetir:7, dest:'' }, cats:{} };
@@ -1624,7 +1624,7 @@ const DEFAULT_ACTION = (t, act, rot) => `<button class="btn primary" data-act="$
 
 const viewVeiculos = () => listView({
   id:'veiculos', title:'Veículos', sub:'Cadastro de toda a frota. Selecione uma linha para abrir a ficha completa.',
-  actions:expBtns('veiculos') + `<button class="btn" data-act="import-veic">${ico('file')}Importar planilha</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
+  actions:expBtns('veiculos') + `<button class="btn" data-act="import-veic">${ico('file')}Importar planilha</button><button class="btn" data-act="lote-doc">${ico('file')}Anexar documentos em lote</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`,
   defaults:{ q:'', status:'Todos', filial:'Todos', doc:'Todos', posse:'Todos', ctr:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou condutor' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Em manutenção', 'Reserva', 'Inativo'] },
@@ -2117,7 +2117,7 @@ function avisoDoc() {
   $('#f-aviso').textContent = ex ? `Já existe ${nome}, com vencimento em ${fmt(ex.venc)}. Ao salvar, ele será renovado e os alertas antigos serão encerrados na próxima verificação.` : '';
 }
 function modalDocumento(dono, ref, tipoFixo) {
-  const lista = dono === 'veiculo' ? ['CRLV (licenciamento)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo'] : ['CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico'];
+  const lista = dono === 'veiculo' ? ['CRLV (licenciamento)', 'CSV (inspeção GNV)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo'] : ['CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico'];
   const sel = tipoFixo && lista.includes(tipoFixo) ? tipoFixo : tipoFixo ? 'Outro' : lista[0];
   openModal(`<h2>${tipoFixo ? 'Renovar documento' : 'Adicionar documento'}</h2>
     <p style="margin:-6px 0 14px;color:var(--ink-2)">${dono === 'veiculo' ? 'Veículo ' + esc(ref) : esc(condBy(ref).nome)}</p>
@@ -2389,6 +2389,30 @@ function modalEditCondutor(id) {
     <label class="field">Nº da CNH<input class="plain" name="cnhNum" value="${esc(c.cnhNum)}"></label><label class="field">Categoria da CNH<select name="cnhCat">${optCat(c.cnhCat)}</select></label></div>
     <div class="aviso">A validade da CNH é informada em “Renovar CNH”, na aba Documentos (para quem ainda não tem CNH cadastrada, use “Adicionar documento” e escolha CNH).</div>${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="cond-rm" data-id="${c.id}">Remover condutor</button>`)}</form>`, true);
 }
+
+
+/* ----- anexar documentos em lote (CRLV etc.) ----- */
+const MES_FINAL = { 1:7, 2:7, 3:8, 4:8, 5:9, 6:9, 7:10, 8:10, 9:11, 0:12 };
+const placaDoNome = n => { const m = String(n).toUpperCase().replace(/[^A-Z0-9]/g, ' ').match(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/); return m ? m[0] : ''; };
+const vencPorPlaca = (placa, ano) => { const mes = MES_FINAL[+placa.slice(-1)]; return new Date(ano, mes, 0); };
+function loteLinhas() { const fs = [...($('#lote-arq') ? $('#lote-arq').files : [])], ano = +($('#lote-ano') || {}).value || 2026, out = [];
+  fs.forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl); out.push({ f, pl, v, venc: v ? vencPorPlaca(v.placa.replace('-', ''), ano) : null }); }); return out; }
+function lotePrevia() { const el = $('#lote-prev'); if (!el) return; const L = loteLinhas(); const ok = L.filter(x => x.v);
+  el.innerHTML = !L.length ? '' : `<div class="list" style="margin-top:12px;max-height:260px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.v ? `${esc(x.v.placa)} · ${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v ? 'ok' : 'crit'}">${x.v ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;
+  const b = $('#lote-go'); if (b) { b.disabled = !ok.length; b.textContent = ok.length ? `Anexar ${ok.length} arquivo(s)` : 'Anexar'; } }
+function modalLote() {
+  openModal(`<h2>Anexar documentos em lote</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Escolha os PDFs. A placa é lida do nome do arquivo e o vencimento segue o final da placa: 1 e 2 julho · 3 e 4 agosto · 5 e 6 setembro · 7 e 8 outubro · 9 novembro · 0 dezembro (último dia do mês).</p>
+    <div class="form-grid"><label class="field">Tipo de documento<select id="lote-tipo">${['CRLV (licenciamento)', 'CSV (inspeção GNV)', 'IPVA', 'Apólice de seguro'].map(t => `<option>${t}</option>`).join('')}</select></label>
+    <label class="field">Ano do vencimento<input class="plain" id="lote-ano" type="number" min="2020" max="2040" value="2026"></label>
+    <label class="field full">Arquivos<input class="plain" id="lote-arq" type="file" multiple accept="application/pdf,image/*"></label></div><div id="lote-prev"></div>
+    <div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button type="button" class="btn primary" id="lote-go" data-act="lote-ok" disabled>Anexar</button></div>`, true); }
+document.addEventListener('change', e => { if (e.target.id === 'lote-arq' || e.target.id === 'lote-ano') lotePrevia(); });
+document.addEventListener('input', e => { if (e.target.id === 'lote-ano') lotePrevia(); });
+function loteAnexar() { const tipo = ($('#lote-tipo') || {}).value, L = loteLinhas().filter(x => x.v); if (!tipo || !L.length) return; let novos = 0, renov = 0;
+  L.forEach(x => { const ref = x.v.placa, ids = registrarArquivos([x.f], { placa:ref, cat:'Documentos' }), ex = DOCS.find(d => d.dono === 'veiculo' && d.ref === ref && d.tipo === tipo);
+    if (ex) { ex.venc = x.venc; ex.arquivo = x.f.name; ex.semArquivo = false; ex.arqId = ids[0]; renov++; }
+    else { DOCS.push({ id:'d' + nid(docSeq++), dono:'veiculo', ref, tipo, cat:'Documento', venc:x.venc, emissao:null, arquivo:x.f.name, semArquivo:false, arqId:ids[0] || null }); novos++; } });
+  closeModal(); toast(`${L.length} documento(s) anexado(s): ${novos} novo(s), ${renov} atualizado(s).`); render(); }
 
 /* ----- remover documento ----- */
 function confirmarRemocao(id) {
@@ -2921,6 +2945,8 @@ document.addEventListener('click', e => {
     else if (k === 'edit-veic') modalEditVeiculo(a.dataset.placa);
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
     else if (k === 'doc-rm') confirmarRemocao(a.dataset.id);
+    else if (k === 'lote-doc') modalLote();
+    else if (k === 'lote-ok') loteAnexar();
     else if (k === 'cond-rm') { const c = COND.find(x => x.id === a.dataset.id); if (c) { const emUso = USO.some(u => u.condutorId === c.id && !u.retorno), vs = VEH.filter(v => v.condutorId === c.id), nd = DOCS.filter(d => d.dono === 'condutor' && d.ref === c.id).length;
       openModal(`<h2>Remover condutor?</h2><p><b>${esc(c.nome)}</b> · matrícula ${esc(c.matricula)}</p>` + (emUso ? '<div class="aviso">Este condutor está com um veículo em uso. Registre o retorno antes de remover.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Fechar</button></div>' : `<div class="aviso">O cadastro${nd ? ' e ' + nd + ' documento(s)' : ''} serão apagados${vs.length ? '; o condutor será desvinculado de ' + esc(vs.map(v => v.placa).join(', ')) : ''}. Multas, checklists e usos antigos continuam no histórico como “Condutor removido”. Se ele apenas saiu da empresa, prefira mudar a Situação para Desligado.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="cond-rm-ok" data-id="${c.id}">Remover</button></div>`)); } }
     else if (k === 'cond-rm-ok') { const i = COND.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const c = COND[i]; VEH.forEach(v => { if (v.condutorId === c.id) v.condutorId = null; });
@@ -3220,7 +3246,7 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
 const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };

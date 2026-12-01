@@ -2398,8 +2398,8 @@ const placaDoNome = n => { const m = String(n).toUpperCase().replace(/[^A-Z0-9]/
 const vencPorPlaca = (placa, ano) => { const mes = MES_FINAL[+placa.slice(-1)]; return new Date(ano, mes, 0); };
 function loteLinhas() { const fs = [...($('#lote-arq') ? $('#lote-arq').files : [])], ano = +($('#lote-ano') || {}).value || 2026, out = [];
   const copia = n => (n.match(/\(\d+\)/g) || []).length;
-  fs.slice().sort((a, b) => copia(a.name) - copia(b.name) || a.name.localeCompare(b.name)).forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl), yr = (f.name.match(/(?:^|[^0-9])(20\d\d)(?![0-9])/) || [])[1];
-    let motivo = ''; if (yr && +yr !== ano) motivo = `o nome indica ${yr}, e o ano escolhido é ${ano}`; else if (v && out.some(o => o.v === v && !o.motivo)) motivo = 'placa repetida (usei o arquivo sem “(1)” no nome)';
+  fs.slice().sort((a, b) => copia(a.name) - copia(b.name) || a.name.localeCompare(b.name)).forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl);
+    let motivo = ''; if (v && out.some(o => o.v === v && !o.motivo)) motivo = 'placa repetida (usei o arquivo sem “(1)” no nome)';
     out.push({ f, pl, v, motivo, venc: v ? vencPorPlaca(v.placa.replace('-', ''), ano) : null }); }); return out; }
 function lotePrevia() { const el = $('#lote-prev'); if (!el) return; const L = loteLinhas(); const ok = L.filter(x => x.v && !x.motivo);
   el.innerHTML = !L.length ? '' : `<p class="sub" style="margin-top:10px"><b>${ok.length}</b> para anexar · ${L.length - ok.length} ignorado(s)</p><div class="list" style="margin-top:12px;max-height:300px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.motivo ? `Ignorado: ${esc(x.motivo)}` : x.v ? `${esc(x.v.placa)} · ${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v && !x.motivo ? 'ok' : 'crit'}">${x.v && !x.motivo ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;

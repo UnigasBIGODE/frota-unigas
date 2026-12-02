@@ -1024,6 +1024,7 @@ const ICONS = {
   pen:'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
   print:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   table:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  trailer:'<rect x="3" y="6" width="14" height="9" rx="1.5"/><path d="M17 11h3l1 2v2h-4"/><circle cx="8" cy="17.5" r="2"/><circle cx="15" cy="17.5" r="2"/><path d="M3 10H1.5"/>',
   trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
   eye:'<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
   truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
@@ -1075,6 +1076,7 @@ const MODELOS = [
 const CORES = ['Branco','Prata','Preto','Azul','Cinza','Vermelho'];
 
 const VEH = [];
+const CARR = [];
 const usedPlates = new Set();
 for (let i = 0; i < 28; i++) {
   let placa;
@@ -1269,12 +1271,13 @@ function nivel(dias, chave) {
   if (t === undefined) return { cls:'ok', ord:9, short:'Em dia', label:'Em dia' };
   return { cls:t <= 1 ? 'crit' : t <= 7 ? 'serious' : t <= 15 ? 'warn' : 'info', ord:1 + t, short:label, label };
 }
-const HID = { VEH:[], COND:[], DOCS:[], MULTAS:[], CHECK:[], MANUT:[], OCORR:[], USO:[], LOG:[] };   // registros de outras filiais enquanto o filtro global está ativo
+const HID = { CARR:[], VEH:[], COND:[], DOCS:[], MULTAS:[], CHECK:[], MANUT:[], OCORR:[], USO:[], LOG:[] };   // registros de outras filiais enquanto o filtro global está ativo
 let FIL = 'Todas';
 const vehBy = p => VEH.find(v => v.placa === p) || HID.VEH.find(v => v.placa === p);
 const condBy = id => COND.find(c => c.id === id) || HID.COND.find(c => c.id === id) || (id ? { id, nome:(typeof AUTH !== 'undefined' && AUTH.real && AUTH.usuario && !AUTH.usuario.filiais.includes('*') ? 'Condutor de outra filial' : 'Condutor removido'), matricula:'—', cpf:'', cargo:'', telefone:'', email:'', filial:'', status:'Desligado', cnh:'', cat:'', validade:null, outra:true } : undefined);
-const ownerLabel = d => d.dono === 'veiculo' ? `${d.ref} · ${vehBy(d.ref).marca} ${vehBy(d.ref).modelo}` : condBy(d.ref).nome;
-const ownerHash = d => d.dono === 'veiculo' ? '#veiculo-' + d.ref : '#condutor-' + d.ref;
+const carrBy = p => CARR.find(c => c.placa === p);
+const ownerLabel = d => d.dono === 'carretinha' ? `${d.ref} · Carretinha${carrBy(d.ref) && carrBy(d.ref).modelo ? ' ' + carrBy(d.ref).modelo : ''}` : d.dono === 'veiculo' ? `${d.ref} · ${vehBy(d.ref).marca} ${vehBy(d.ref).modelo}` : condBy(d.ref).nome;
+const ownerHash = d => d.dono === 'carretinha' ? '#carretinha-' + d.ref : d.dono === 'veiculo' ? '#veiculo-' + d.ref : '#condutor-' + d.ref;
 function prazos() {
   const out = DOCS.map(d => {
     const v = d.dono === 'veiculo' ? vehBy(d.ref) : VEH.find(x => x.condutorId === d.ref);
@@ -1285,6 +1288,7 @@ function prazos() {
   VEH.filter(v => v.posse === 'Alugado' && v.locFim).forEach(v => { const c = v.condutorId ? condBy(v.condutorId) : null;
     out.push({ id:'ctr-' + v.placa, tipo:'Contrato de locação', chave:'Contrato de locação', titulo:'Fim do contrato de locação', quem:`${v.placa} · ${v.marca} ${v.modelo} · ${v.locadora}`, venc:v.locFim, go:'#veiculo-' + v.placa, dono:'veiculo',
       cc:v.cc || '', filial:v.filial || '', placa:v.placa, condNome:c ? c.nome : '' }); });
+  CARR.forEach(c => (c.manut || []).filter(m => m.prox && !m.feita).forEach(m => out.push({ id:'cm-' + m.id, tipo:'Manutenção', chave:'Manutenção', titulo:m.desc || m.tipo, quem:`${c.placa} · Carretinha`, venc:m.prox, go:'#carretinha-' + c.placa, dono:'carretinha', cc:'', filial:'', placa:c.placa, condNome:'' })));
   MULTAS.filter(m => m.status === 'Pendente' && m.prazo && diffDays(m.prazo) >= 0).forEach(m => { const v = vehBy(m.placa), c = condBy(m.condutorId);
     out.push({ id:'mu-' + m.id, tipo:'Prazo de multa', chave:'Prazo de multa', titulo:`Indicar condutor ou apresentar defesa · ${m.id}`, quem:`${m.placa} · ${c ? c.nome : '—'}`, venc:m.prazo, go:'#multas', dono:'veiculo',
       cc:v ? v.cc || '' : '', filial:v ? v.filial || '' : '', placa:m.placa, condNome:c ? c.nome : '' }); });
@@ -2027,12 +2031,12 @@ function viewFichaCondutor(id) {
 /* =====================================================================
    Navegação e renderização
    ===================================================================== */
-const MENU = [['dashboard', 'Dashboard', 'dashboard'], ['veiculos', 'Veículos', 'car'], ['condutores', 'Condutores', 'user'], ['multas', 'Multas', 'fine'],
+const MENU = [['dashboard', 'Dashboard', 'dashboard'], ['veiculos', 'Veículos', 'car'], ['carretinhas', 'Carretinhas', 'trailer'], ['condutores', 'Condutores', 'user'], ['multas', 'Multas', 'fine'],
   ['checklists', 'Checklists', 'check'], ['uso', 'Uso da frota', 'road'], ['manutencoes', 'Manutenções', 'wrench'], ['custos', 'Custos', 'money'], ['alertas', 'Alertas', 'bell'],
   ['relatorios', 'Relatórios', 'chart'], ['configuracoes', 'Configurações', 'sliders'], ['usuarios', 'Usuários e acesso', 'user']];
-const VIEWS = { dashboard:viewDashboard, veiculos:viewVeiculos, condutores:viewCondutores, multas:viewMultas, checklists:viewChecklists, uso:viewUso, manutencoes:viewManutencoes, custos:viewCustos,
+const VIEWS = { dashboard:viewDashboard, veiculos:viewVeiculos, carretinhas:() => viewCarretinhas(), condutores:viewCondutores, multas:viewMultas, checklists:viewChecklists, uso:viewUso, manutencoes:viewManutencoes, custos:viewCustos,
   alertas:viewAlertas, relatorios:viewRelatorios, configuracoes:viewConfig, usuarios:viewUsuarios };
-const TITLES = { dashboard:'Dashboard', veiculos:'Veículos', condutores:'Condutores', multas:'Multas', checklists:'Checklists', uso:'Uso da frota', manutencoes:'Manutenções', custos:'Custos', alertas:'Alertas', relatorios:'Relatórios', configuracoes:'Configurações', usuarios:'Usuários e acesso' };
+const TITLES = { dashboard:'Dashboard', veiculos:'Veículos', carretinhas:'Carretinhas', condutores:'Condutores', multas:'Multas', checklists:'Checklists', uso:'Uso da frota', manutencoes:'Manutenções', custos:'Custos', alertas:'Alertas', relatorios:'Relatórios', configuracoes:'Configurações', usuarios:'Usuários e acesso' };
 
 function posPick() { const a = $('#nav-list a[aria-current]'), k = $('#nav-pick'); if (!a || !k) return; k.style.height = a.offsetHeight + 'px'; k.style.transform = `translateY(${a.offsetTop}px)`; k.style.opacity = 1; requestAnimationFrame(() => k.classList.add('on')); }
 const lumaCard = () => { const c = lumaCfg(), st = LUMA.ativa === true ? 'IA ligada no servidor.' : LUMA.ativa === false ? 'A IA ainda não foi ligada no servidor; a Luma usa o modo local.' : '';
@@ -2064,7 +2068,8 @@ function render() {
   const h = (location.hash || '#dashboard').slice(1);
   let cur, out;
   LIST = null;
-  if (h.startsWith('veiculo-')) { cur = 'veiculos'; out = viewFichaVeiculo(h.slice(8)); document.title = 'Veículo ' + h.slice(8) + ' · Gestão de Frota'; }
+  if (h.startsWith('carretinha-')) { cur = 'carretinhas'; out = viewFichaCarretinha(h.slice(11)); document.title = 'Carretinha ' + h.slice(11) + ' · Gestão de Frota'; }
+  else if (h.startsWith('veiculo-')) { cur = 'veiculos'; out = viewFichaVeiculo(h.slice(8)); document.title = 'Veículo ' + h.slice(8) + ' · Gestão de Frota'; }
   else if (h.startsWith('condutor-')) { cur = 'condutores'; out = viewFichaCondutor(h.slice(9)); const c = condBy(h.slice(9)); document.title = (c ? c.nome : 'Condutor') + ' · Gestão de Frota'; }
   else { cur = VIEWS[h] && !(h === 'usuarios' && !isAdmin()) ? h : 'dashboard'; out = VIEWS[cur](); document.title = TITLES[cur] + ' · Gestão de Frota'; }
   $('#page').innerHTML = (FIL !== 'Todas' ? `<div class="fil-banner">${ico('pin')}<span>Mostrando só a filial <b>${esc(FIL)}</b>: listas, indicadores, alertas e relatórios.</span><button class="btn sm" data-act="fil-set" data-v="Todas">Ver todas</button></div>` : '') + out.html;
@@ -2117,10 +2122,10 @@ function avisoDoc() {
   $('#f-aviso').textContent = ex ? `Já existe ${nome}, com vencimento em ${fmt(ex.venc)}. Ao salvar, ele será renovado e os alertas antigos serão encerrados na próxima verificação.` : '';
 }
 function modalDocumento(dono, ref, tipoFixo) {
-  const lista = dono === 'veiculo' ? ['CRLV (licenciamento)', 'CSV (inspeção GNV)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo'] : ['CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico'];
+  const lista = dono === 'carretinha' ? ['CRLV (licenciamento)', 'Apólice de seguro', 'IPVA', 'Inspeção de segurança', 'Aferição de balança / PBT'] : dono === 'veiculo' ? ['CRLV (licenciamento)', 'CSV (inspeção GNV)', 'Apólice de seguro', 'IPVA', 'Aferição do tacógrafo'] : ['CNH', 'Curso de direção defensiva', 'Curso MOPP', 'Exame toxicológico'];
   const sel = tipoFixo && lista.includes(tipoFixo) ? tipoFixo : tipoFixo ? 'Outro' : lista[0];
   openModal(`<h2>${tipoFixo ? 'Renovar documento' : 'Adicionar documento'}</h2>
-    <p style="margin:-6px 0 14px;color:var(--ink-2)">${dono === 'veiculo' ? 'Veículo ' + esc(ref) : esc(condBy(ref).nome)}</p>
+    <p style="margin:-6px 0 14px;color:var(--ink-2)">${dono === 'carretinha' ? 'Carretinha ' + esc(ref) : dono === 'veiculo' ? 'Veículo ' + esc(ref) : esc(condBy(ref).nome)}</p>
     <form data-form="documento" data-dono="${dono}" data-ref="${esc(ref)}" novalidate><div class="form-grid">
       <label class="field full">Tipo de documento<select id="f-tipo" name="tipo">${lista.map(t => `<option${t === sel ? ' selected' : ''}>${t}</option>`).join('')}<option${sel === 'Outro' ? ' selected' : ''}>Outro</option></select></label>
       <label class="field full" id="f-outro-w" hidden>Nome do documento<input class="plain" id="f-outro" name="outro" placeholder="Ex.: Licença ambiental" value="${sel === 'Outro' ? esc(tipoFixo) : ''}"></label>
@@ -2398,11 +2403,11 @@ const placaDoNome = n => { const m = String(n).toUpperCase().replace(/[^A-Z0-9]/
 const vencPorPlaca = (placa, ano) => { const mes = MES_FINAL[+placa.slice(-1)]; return new Date(ano, mes, 0); };
 function loteLinhas() { const fs = [...($('#lote-arq') ? $('#lote-arq').files : [])], ano = +($('#lote-ano') || {}).value || 2026, out = [];
   const copia = n => (n.match(/\(\d+\)/g) || []).length;
-  fs.slice().sort((a, b) => copia(a.name) - copia(b.name) || a.name.localeCompare(b.name)).forEach(f => { const pl = placaDoNome(f.name), v = pl && VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl);
+  fs.slice().sort((a, b) => copia(a.name) - copia(b.name) || a.name.localeCompare(b.name)).forEach(f => { const pl = placaDoNome(f.name), v = pl && (VEH.find(x => x.placa.replace('-', '').toUpperCase() === pl) || CARR.find(x => x.placa.replace('-', '').toUpperCase() === pl));
     let motivo = ''; if (v && out.some(o => o.v === v && !o.motivo)) motivo = 'placa repetida (usei o arquivo sem “(1)” no nome)';
     out.push({ f, pl, v, motivo, venc: v ? vencPorPlaca(v.placa.replace('-', ''), ano) : null }); }); return out; }
 function lotePrevia() { const el = $('#lote-prev'); if (!el) return; const L = loteLinhas(); const ok = L.filter(x => x.v && !x.motivo);
-  el.innerHTML = !L.length ? '' : `<p class="sub" style="margin-top:10px"><b>${ok.length}</b> para anexar · ${L.length - ok.length} ignorado(s)</p><div class="list" style="margin-top:12px;max-height:300px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.motivo ? `Ignorado: ${esc(x.motivo)}` : x.v ? `${esc(x.v.placa)} · ${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v && !x.motivo ? 'ok' : 'crit'}">${x.v && !x.motivo ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;
+  el.innerHTML = !L.length ? '' : `<p class="sub" style="margin-top:10px"><b>${ok.length}</b> para anexar · ${L.length - ok.length} ignorado(s)</p><div class="list" style="margin-top:12px;max-height:300px;overflow:auto">${L.map(x => `<div class="row"><div class="grow"><span class="t">${esc(x.f.name)}</span><small>${x.motivo ? `Ignorado: ${esc(x.motivo)}` : x.v ? `${esc(x.v.placa)} · ${CARR.includes(x.v) ? 'Carretinha ' : ''}${esc(x.v.marca)} ${esc(x.v.modelo)} → vence em ${fmt(x.venc)}` : (x.pl ? `Placa ${esc(x.pl)} não está cadastrada` : 'Não achei a placa no nome do arquivo')}</small></div><span class="pill ${x.v && !x.motivo ? 'ok' : 'crit'}">${x.v && !x.motivo ? 'Anexar' : 'Ignorar'}</span></div>`).join('')}</div>`;
   const b = $('#lote-go'); if (b) { b.disabled = !ok.length; b.textContent = ok.length ? `Anexar ${ok.length} arquivo(s)` : 'Anexar'; } }
 function modalLote() {
   openModal(`<h2>Anexar documentos em lote</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Escolha os PDFs. A placa é lida do nome do arquivo e o vencimento segue o final da placa: 1 e 2 julho · 3 e 4 agosto · 5 e 6 setembro · 7 e 8 outubro · 9 novembro · 0 dezembro (último dia do mês).</p>
@@ -2413,9 +2418,9 @@ function modalLote() {
 document.addEventListener('change', e => { if (e.target.id === 'lote-arq' || e.target.id === 'lote-ano') lotePrevia(); });
 document.addEventListener('input', e => { if (e.target.id === 'lote-ano') lotePrevia(); });
 function loteAnexar() { const tipo = ($('#lote-tipo') || {}).value, L = loteLinhas().filter(x => x.v && !x.motivo); if (!tipo || !L.length) return; let novos = 0, renov = 0;
-  L.forEach(x => { const ref = x.v.placa, ids = registrarArquivos([x.f], { placa:ref, cat:'Documentos' }), ex = DOCS.find(d => d.dono === 'veiculo' && d.ref === ref && d.tipo === tipo);
+  L.forEach(x => { const ref = x.v.placa, ids = registrarArquivos([x.f], { placa:ref, cat:'Documentos' }), dn = CARR.includes(x.v) ? 'carretinha' : 'veiculo', ex = DOCS.find(d => d.dono === dn && d.ref === ref && d.tipo === tipo);
     if (ex) { ex.venc = x.venc; ex.arquivo = x.f.name; ex.semArquivo = false; ex.arqId = ids[0]; renov++; }
-    else { DOCS.push({ id:'d' + nid(docSeq++), dono:'veiculo', ref, tipo, cat:'Documento', venc:x.venc, emissao:null, arquivo:x.f.name, semArquivo:false, arqId:ids[0] || null }); novos++; } });
+    else { DOCS.push({ id:'d' + nid(docSeq++), dono:dn, ref, tipo, cat:'Documento', venc:x.venc, emissao:null, arquivo:x.f.name, semArquivo:false, arqId:ids[0] || null }); novos++; } });
   closeModal(); toast(`${L.length} documento(s) anexado(s): ${novos} novo(s), ${renov} atualizado(s).`); render(); }
 
 
@@ -2433,6 +2438,108 @@ function modalLimpa() { const tipos = [...new Set(DOCS.filter(d => d.dono === 'v
     <div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button type="button" class="btn danger" id="lp-go" data-act="limpa-ok" disabled>Remover</button></div>`, true); limpaPrevia(); }
 document.addEventListener('change', e => { if (/^lp-/.test(e.target.id || '')) limpaPrevia(); });
 function limpaRemover() { const L = limpaSel(); if (!L.length) return; const ids = new Set(L.map(d => d.id)); for (let i = DOCS.length - 1; i >= 0; i--) if (ids.has(DOCS[i].id)) DOCS.splice(i, 1); closeModal(); toast(L.length + ' documento(s) removido(s).'); render(); }
+
+
+/* ============ CARRETINHAS ============ */
+const CARR_TIPOS = ['Carretinha', 'Reboque', 'Semirreboque', 'Carreta baú', 'Prancha', 'Carretinha de ferramentas', 'Outro'];
+const CARR_MANUT = ['Pneus', 'Freios', 'Eixo e rolamentos', 'Suspensão', 'Elétrica e luzes', 'Lataria e soldas', 'Engate e cabos', 'Outro'];
+const kg = n => n ? num(n) + ' kg' : '—';
+const vehLabel = p => { const v = p && vehBy(p); return v ? `${v.placa} · ${v.marca} ${v.modelo}` : (p || '—'); };
+const optVeic = sel => `<option value="">— sem veículo —</option>` + VEH.map(v => `<option value="${esc(v.placa)}"${v.placa === sel ? ' selected' : ''}>${esc(v.placa)} · ${esc(v.marca)} ${esc(v.modelo)}</option>`).join('');
+const viewCarretinhas = () => listView({
+  id:'carretinhas', title:'Carretinhas', sub:'Reboques e carretinhas da frota. Selecione uma linha para abrir a ficha.',
+  actions:`<button class="btn" data-act="lote-doc">${ico('file')}Anexar documentos em lote</button><button class="btn primary" data-act="carr-novo">${ico('plus')}Nova carretinha</button>`,
+  defaults:{ q:'', status:'Todos', tipo:'Todos', posse:'Todos', doc:'Todos' },
+  filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou veículo' },
+    { type:'select', name:'status', label:'Situação', options:['Todos', ...VEIC_ST] }, { type:'select', name:'tipo', label:'Tipo', options:['Todos', ...CARR_TIPOS] },
+    { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] }, { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos'] }],
+  rows:() => CARR, noun:'', one:'carretinha', many:'carretinhas',
+  match:(c, f, q) => { const w = worstDoc('carretinha', c.placa), n = w ? nivel(diffDays(w.venc), w.tipo) : { cls:'ok' };
+    return (!q || norm(c.placa + ' ' + c.marca + ' ' + c.modelo + ' ' + vehLabel(c.veiculo) + ' ' + (c.local || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || c.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
+      && (f.status === 'Todos' || c.status === f.status) && (f.tipo === 'Todos' || c.tipo === f.tipo) && (f.posse === 'Todos' || c.posse === f.posse)
+      && (f.doc === 'Todos' || (f.doc === 'Sem documentos' && !w) || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && w && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok')); },
+  cols:[{ h:'Placa', f:c => plate(c.placa, true) }, { h:'Carretinha', f:c => `${esc(c.marca)} ${esc(c.modelo)}<small>${esc(c.tipo)} · ${c.ano || '—'} · ${c.eixos || '—'} eixo(s)</small>` },
+    { h:'Capacidade', f:c => `${kg(c.capacidade)}<small>Tara ${kg(c.tara)}</small>` }, { h:'Propriedade', f:c => pillPosse(c) + (c.posse === 'Alugado' && c.locadora ? `<small>${esc(c.locadora)}${c.locacao ? ' · ' + brl(c.locacao) + '/mês' : ''}</small>` : '') },
+    { h:'Veículo que puxa', f:c => c.veiculo ? esc(vehLabel(c.veiculo)) : '—' }, { h:'Local', f:c => esc(c.local || '—') }, { h:'Documentos', f:c => docPill(worstDoc('carretinha', c.placa)) }, { h:'Situação', f:c => sp(c.status) }],
+  go:c => '#carretinha-' + c.placa
+});
+function viewFichaCarretinha(placa) {
+  const c = carrBy(placa);
+  if (!c) return { html:`<a class="back" href="#carretinhas">${ico('back')}Voltar para carretinhas</a><div class="card"><div class="empty">Carretinha não encontrada.</div></div>` };
+  if (TAB.key !== 'c' + placa) { TAB.key = 'c' + placa; TAB.cur = 'Resumo'; }
+  const docs = docsOf('carretinha', placa), mn = (c.manut || []).slice().sort((a, b) => (b.data || b.prox) - (a.data || a.prox));
+  const venc = docs.filter(d => diffDays(d.venc) < 0).length, prox = docs.filter(d => { const x = diffDays(d.venc); return x >= 0 && nivel(x, d.tipo).cls !== 'ok'; }).length;
+  const prx = mn.filter(m => m.prox && !m.feita).sort((a, b) => a.prox - b.prox)[0], ult = mn.filter(m => m.data)[0], custo = mn.reduce((t, m) => t + (m.custo || 0), 0);
+  const nm = ['Resumo', 'Documentos', 'Manutenções', 'Anexos'], counts = { Documentos:docs.length, Manutenções:mn.length };
+  const anexos = [...docs.filter(d => !d.semArquivo).map(d => ({ n:d.arquivo, id:d.arqId, o:d.tipo, d:d.emissao || d.venc })), ...mn.filter(m => m.nf).map(m => ({ n:m.nf, id:m.nfId, o:'Nota fiscal · ' + (m.desc || m.tipo), d:m.data || m.prox }))].sort((a, b) => (b.d || 0) - (a.d || 0));
+  const manCols = [{ h:'Serviço', f:m => `<b>${esc(m.tipo)}</b><small>${esc(m.desc || '')}${m.oficina ? ' · ' + esc(m.oficina) : ''}</small>` }, { h:'Realizada em', f:m => m.data ? fmt(m.data) : '—' },
+    { h:'Próxima revisão', f:m => m.prox ? fmt(m.prox) + (m.feita ? '' : (diffDays(m.prox) < 0 ? ' · vencida' : ' · ' + diffDays(m.prox) + ' d')) : '—' }, { h:'Custo', a:'r num', f:m => m.custo ? brl(m.custo) : '—' },
+    { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' },
+    { h:'Ação', f:m => `${m.prox && !m.feita ? `<button class="btn sm" data-act="carr-manut-feita" data-placa="${esc(c.placa)}" data-id="${esc(m.id)}">Marcar feita</button> ` : ''}<button class="btn sm" data-act="carr-manut-rm" data-placa="${esc(c.placa)}" data-id="${esc(m.id)}">Remover</button>` }];
+  let body = '';
+  if (TAB.cur === 'Resumo') body = `<div class="two"><div class="card"><h2>Dados cadastrais</h2><dl class="kv"><dt>Placa</dt><dd>${esc(c.placa)}</dd><dt>Tipo</dt><dd>${esc(c.tipo)}</dd><dt>Marca / modelo</dt><dd>${esc(c.marca)} ${esc(c.modelo)}</dd><dt>Ano / cor</dt><dd>${c.ano || '—'} · ${esc(c.cor || '—')}</dd>
+      <dt>Eixos</dt><dd>${c.eixos || '—'}</dd><dt>Capacidade de carga</dt><dd class="num">${kg(c.capacidade)}</dd><dt>Tara</dt><dd class="num">${kg(c.tara)}</dd><dt>PBT</dt><dd class="num">${kg(c.pbt)}</dd><dt>Renavam</dt><dd class="num">${esc(c.renavam || '—')}</dd><dt>Chassi</dt><dd class="num">${esc(c.chassi || '—')}</dd>
+      <dt>Propriedade</dt><dd>${pillPosse(c)}</dd>${c.posse === 'Alugado' ? `<dt>Locadora</dt><dd>${esc(c.locadora || '—')}</dd><dt>Valor da locação</dt><dd class="num">${c.locacao ? brl(c.locacao) + ' por mês' : '—'}</dd>${c.locFim ? `<dt>Fim do contrato</dt><dd>${fmt(c.locFim)}</dd>` : ''}` : ''}
+      <dt>Veículo que puxa</dt><dd>${c.veiculo && vehBy(c.veiculo) ? `<a href="#veiculo-${esc(c.veiculo)}">${esc(vehLabel(c.veiculo))}</a>` : '—'}</dd><dt>Local / base</dt><dd>${esc(c.local || '—')}</dd></dl>${c.obs ? `<p class="sub" style="margin-top:12px"><b>Observações:</b> ${esc(c.obs)}</p>` : ''}</div>
+    <div class="card"><div class="pagehead" style="margin-bottom:8px"><div><h2>Documentos</h2><p class="sub" style="margin:2px 0 0">Situação de cada documento</p></div><button class="btn sm" data-act="doc-add" data-dono="carretinha" data-ref="${esc(c.placa)}">${ico('plus')}Adicionar</button></div>
+      <div class="list">${docs.length ? docs.map(d => { const n = nivel(diffDays(d.venc), d.tipo); return `<div class="row"><div class="grow"><span class="t">${esc(d.tipo)}</span><small>vence em ${fmt(d.venc)}</small></div>${pill(n.cls, n.cls === 'ok' ? 'Em dia' : n.label)}</div>`; }).join('') : '<div class="empty">Nenhum documento cadastrado.</div>'}</div></div></div>`;
+  else if (TAB.cur === 'Documentos') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Documentos da carretinha</h2><button class="btn primary" data-act="doc-add" data-dono="carretinha" data-ref="${esc(c.placa)}">${ico('plus')}Adicionar documento</button></div>${table(docCols, docs, null, 'Nenhum documento cadastrado. Use “Adicionar documento”.')}</div>`;
+  else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções e revisões</h2><button class="btn primary" data-act="carr-manut" data-placa="${esc(c.placa)}">${ico('plus')}Nova manutenção</button></div>${table(manCols, mn, null, 'Nenhuma manutenção registrada.')}</div>`;
+  else body = `<div class="card"><h2>Anexos</h2><p class="sub">Documentos e notas fiscais desta carretinha</p><div class="list">${anexos.length ? anexos.map(a => `<div class="row"><span class="file-ico">${ico('file')}</span><div class="grow"><span class="t">${esc(a.n)}</span><small>${esc(a.o)} · ${fmt(a.d)}</small></div>${arqBtn(a.id, a.n)}</div>`).join('') : '<div class="empty">Nenhum anexo.</div>'}</div></div>`;
+  const html = `<a class="back" href="#carretinhas">${ico('back')}Voltar para carretinhas</a>
+  <section class="card"><div class="ficha-head">${plate(c.placa)}<div class="id"><h1>${esc(c.marca)} ${esc(c.modelo)}</h1><div>${sp(c.status)} ${pill('neutral', c.tipo, 'car')}</div></div>
+    <div class="actions"><button class="btn" data-act="carr-edit" data-placa="${esc(c.placa)}">Editar cadastro</button><button class="btn" data-act="carr-manut" data-placa="${esc(c.placa)}">${ico('plus')}Nova manutenção</button><button class="btn primary" data-act="doc-add" data-dono="carretinha" data-ref="${esc(c.placa)}">${ico('plus')}Adicionar documento</button></div></div>
+    <dl class="meta"><div><dt>Capacidade</dt><dd class="num">${kg(c.capacidade)}</dd></div><div><dt>Eixos</dt><dd>${c.eixos || '—'}</dd></div><div><dt>Ano / cor</dt><dd>${c.ano || '—'} · ${esc(c.cor || '—')}</dd></div><div><dt>Propriedade</dt><dd>${esc(c.posse === 'Alugado' ? 'Alugada' + (c.locadora ? ' · ' + c.locadora : '') : 'Própria')}</dd></div>
+    <div><dt>Veículo que puxa</dt><dd>${c.veiculo ? esc(vehLabel(c.veiculo)) : '—'}</dd></div><div><dt>Local</dt><dd>${esc(c.local || '—')}</dd></div></dl></section>
+  <section class="chips">
+    <div class="chip"><span>Documentos</span><strong style="color:${!docs.length ? 'var(--warn-fg)' : venc ? 'var(--crit-fg)' : prox ? 'var(--warn-fg)' : 'var(--ok-fg)'}">${!docs.length ? 'Sem documentos' : venc ? venc + ' vencido' + (venc > 1 ? 's' : '') : prox ? prox + ' a vencer' : 'Em dia'}</strong><small>${docs.length ? docs.length + ' cadastrado(s)' : 'cadastre o CRLV'}</small></div>
+    <div class="chip"><span>Última manutenção</span><strong style="font-size:22px">${ult ? fmt(ult.data) : '—'}</strong><small>${ult ? esc(ult.tipo) : 'sem registros'}</small></div>
+    <div class="chip"><span>Próxima revisão</span><strong style="font-size:22px">${prx ? fmt(prx.prox) : '—'}</strong><small>${prx ? esc(prx.tipo) : 'nenhuma programada'}</small></div>
+    <div class="chip"><span>Custo de manutenção</span><strong style="font-size:22px">${brl(custo)}</strong><small>${mn.length} registro(s)</small></div></section>
+  ${tabs(nm.map(n => [n, counts[n] ?? null]), TAB.cur)}${body}`;
+  return { html };
+}
+function carrCampos(c) { c = c || {}; const a = c.posse === 'Alugado';
+  return `<div class="form-grid">
+    <label class="field">Placa<input class="plain" name="placa" maxlength="8" placeholder="ABC1D23" autocomplete="off" value="${esc(c.placa || '')}"${c.placa ? ' readonly' : ''}></label>
+    <label class="field">Tipo<select name="tipo">${optL(CARR_TIPOS, c.tipo || 'Carretinha')}</select></label>
+    <label class="field">Marca<input class="plain" name="marca" value="${esc(c.marca || '')}" placeholder="Ex.: Randon"></label><label class="field">Modelo<input class="plain" name="modelo" value="${esc(c.modelo || '')}" placeholder="Ex.: Carga seca"></label>
+    <label class="field">Ano<input class="plain" name="ano" type="number" min="1980" max="2030" value="${c.ano || ''}"></label><label class="field">Cor<input class="plain" name="cor" value="${esc(c.cor || '')}"></label>
+    <label class="field">Eixos<select name="eixos">${optL(['1', '2', '3', '4'], String(c.eixos || '1'))}</select></label><label class="field">Capacidade de carga (kg)<input class="plain" name="capacidade" inputmode="numeric" value="${c.capacidade || ''}"></label>
+    <label class="field">Tara (kg)<input class="plain" name="tara" inputmode="numeric" value="${c.tara || ''}"></label><label class="field">PBT (kg)<input class="plain" name="pbt" inputmode="numeric" value="${c.pbt || ''}"></label>
+    <label class="field">Renavam<input class="plain" name="renavam" value="${esc(c.renavam || '')}"></label><label class="field">Chassi<input class="plain" name="chassi" value="${esc(c.chassi || '')}"></label>
+    <label class="field">Situação<select name="status">${optL(VEIC_ST, c.status || 'Ativo')}</select></label><label class="field">Local / base<input class="plain" name="local" value="${esc(c.local || '')}" placeholder="Ex.: Pátio São Paulo"></label>
+    <label class="field full">Veículo que puxa<select name="veiculo">${optVeic(c.veiculo)}</select></label>
+    <label class="field">Propriedade<select id="f-posse" name="posse">${optL(['Próprio', 'Alugado'], c.posse || 'Próprio')}</select></label>
+    <label class="field" id="f-loc-w"${a ? '' : ' hidden'}>Locadora<input class="plain" name="locadora" value="${esc(c.locadora || '')}" autocomplete="off"></label>
+    <label class="field" id="f-val-w"${a ? '' : ' hidden'}>Valor da locação (R$ por mês)<input class="plain" name="locacao" inputmode="decimal" value="${c.locacao ? String(c.locacao.toFixed(2)).replace('.', ',') : ''}"></label>
+    <label class="field" id="f-fim-w"${a ? '' : ' hidden'}>Fim do contrato<input class="plain" name="locFim" type="date"${c.locFim ? ' value="' + iso(c.locFim) + '"' : ''}></label>
+    <label class="field full">Observações<input class="plain" name="obs" value="${esc(c.obs || '')}" placeholder="Opcional"></label></div>`; }
+function modalCarretinha(placa) { const c = placa ? carrBy(placa) : null;
+  openModal(`<h2>${c ? 'Editar carretinha' : 'Nova carretinha'}</h2><form data-form="${c ? 'carr-edit' : 'carr'}"${c ? ` data-placa="${esc(c.placa)}"` : ''} novalidate>${carrCampos(c)}${acoesForm(c ? 'Salvar alterações' : 'Salvar carretinha', c ? `<button type="button" class="btn danger mr-auto" data-act="carr-rm" data-placa="${esc(c.placa)}">Remover</button>` : '')}</form>`, true); }
+function modalCarrManut(placa) {
+  openModal(`<h2>Nova manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Carretinha ${esc(placa)}</p><form data-form="carr-manut" data-placa="${esc(placa)}" novalidate><div class="form-grid">
+    <label class="field">Serviço<select name="tipo">${optL(CARR_MANUT)}</select></label><label class="field">Oficina<input class="plain" name="oficina" placeholder="Opcional"></label>
+    <label class="field full">Descrição<input class="plain" name="desc" placeholder="Ex.: Troca de 4 pneus"></label>
+    <label class="field">Realizada em<input class="plain" name="data" type="date" value="${iso(TODAY)}"></label><label class="field">Custo (R$)<input class="plain" name="custo" inputmode="decimal" placeholder="0,00"></label>
+    <label class="field">Próxima revisão (opcional)<input class="plain" name="prox" type="date"></label><label class="field">Nota fiscal<input class="plain" name="nf" type="file" accept=".pdf,image/*"></label></div>${acoesForm('Salvar manutenção')}</form>`, true); }
+function carrLer(d, c, err) { const placa = c ? c.placa : String(d.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!c) { if (!/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(placa)) { err.textContent = 'Placa inválida. Use o formato ABC1D23 ou ABC-1234.'; return null; } if (carrBy(placa) || vehBy(placa)) { err.textContent = 'Já existe um veículo ou carretinha com essa placa.'; return null; } }
+  if (!d.marca.trim() && !d.modelo.trim()) { err.textContent = 'Informe a marca ou o modelo.'; return null; }
+  const n = k => { const v = parseInt(String(d[k] || '').replace(/\D/g, ''), 10); return v > 0 ? v : 0; };
+  const pos = {}, pe = posseErro(Object.assign({ locIni:'', kmContrato:'' }, d), pos); if (pe) { err.textContent = pe; return null; }
+  delete pos.locIni; delete pos.kmContrato;
+  return Object.assign({ placa }, { tipo:d.tipo, marca:d.marca.trim(), modelo:d.modelo.trim(), ano:n('ano'), cor:d.cor.trim(), eixos:+d.eixos || 1, capacidade:n('capacidade'), tara:n('tara'), pbt:n('pbt'), renavam:d.renavam.trim(), chassi:d.chassi.trim(),
+    status:d.status, local:d.local.trim(), veiculo:d.veiculo || '', obs:d.obs.trim() }, pos); }
+function carrSubmit(f, d, err) { const fm = f.dataset.form;
+  if (fm === 'carr') { const o = carrLer(d, null, err); if (!o) return true; o.manut = []; CARR.unshift(o); closeModal(); toast('Carretinha ' + o.placa + ' cadastrada.'); location.hash = '#carretinha-' + o.placa; render(); return true; }
+  if (fm === 'carr-edit') { const c = carrBy(f.dataset.placa), o = c && carrLer(d, c, err); if (!o) return true; Object.assign(c, o); closeModal(); toast('Cadastro da carretinha atualizado.'); render(); return true; }
+  if (fm === 'carr-manut') { const c = carrBy(f.dataset.placa); if (!c) return true; const data = d.data ? new Date(d.data + 'T00:00:00') : null, prox = d.prox ? new Date(d.prox + 'T00:00:00') : null, custo = numBR(d.custo) || 0;
+    if (!data && !prox) { err.textContent = 'Informe a data realizada ou a próxima revisão.'; return true; } if (!(custo >= 0)) { err.textContent = 'Custo inválido.'; return true; }
+    const arqF = filesOf(f, 'nf'), ids = registrarArquivos(arqF, { placa:c.placa, cat:'Manutenções' });
+    (c.manut = c.manut || []).unshift({ id:'cm' + Date.now().toString(36) + Math.floor(Math.random() * 99), tipo:d.tipo, desc:d.desc.trim(), oficina:d.oficina.trim(), data, prox, custo, nf:arqF[0] ? arqF[0].name : '', nfId:ids[0] || null, feita:!!data && !prox ? true : false });
+    closeModal(); toast('Manutenção registrada.'); render(); return true; }
+  return false; }
 
 /* ----- remover documento ----- */
 function confirmarRemocao(id) {
@@ -2482,6 +2589,7 @@ function copiarRel() {
 /* ----- gravação dos formulários ----- */
 function salvarExtra(f, d) {
   const err = $('#f-err'), fm = f.dataset.form, hoje = new Date(TODAY);
+  if (/^carr/.test(fm) && carrSubmit(f, d, err)) return true;
   if (fm === 'checklist') {
     const km = numBR(d.km), data = d.data ? paraDia(d.data) : null;
     if (!d.placa || !d.condutorId) { err.textContent = 'Escolha o veículo e o condutor.'; return true; }
@@ -2966,6 +3074,13 @@ document.addEventListener('click', e => {
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
     else if (k === 'doc-rm') confirmarRemocao(a.dataset.id);
     else if (k === 'arq-reenviar') { const x = ARQ[a.dataset.id]; if (x && x.__f) { closeModal(); toast('Enviando de novo ao Drive…'); dbEnviarArquivo(a.dataset.id, x.__f, x.__ctx); } }
+    else if (k === 'carr-novo') modalCarretinha();
+    else if (k === 'carr-edit') modalCarretinha(a.dataset.placa);
+    else if (k === 'carr-manut') modalCarrManut(a.dataset.placa);
+    else if (k === 'carr-manut-feita') { const c = carrBy(a.dataset.placa), m = c && (c.manut || []).find(x => x.id === a.dataset.id); if (m) { m.feita = true; if (!m.data) m.data = new Date(TODAY); toast('Manutenção marcada como feita.'); render(); } }
+    else if (k === 'carr-manut-rm') { const c = carrBy(a.dataset.placa); if (c) { c.manut = (c.manut || []).filter(x => x.id !== a.dataset.id); toast('Manutenção removida.'); render(); } }
+    else if (k === 'carr-rm') { const c = carrBy(a.dataset.placa); if (c) openModal(`<h2>Remover carretinha?</h2><p><b>${esc(c.placa)}</b> · ${esc(c.marca)} ${esc(c.modelo)}</p><div class="aviso">O cadastro, as manutenções e os documentos serão apagados do sistema. Os arquivos que já estão no Drive não são apagados.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="carr-rm-ok" data-placa="${esc(c.placa)}">Remover</button></div>`); }
+    else if (k === 'carr-rm-ok') { const i = CARR.findIndex(x => x.placa === a.dataset.placa); if (i >= 0) { const p = CARR[i].placa; CARR.splice(i, 1); for (let j = DOCS.length - 1; j >= 0; j--) if (DOCS[j].dono === 'carretinha' && DOCS[j].ref === p) DOCS.splice(j, 1); closeModal(); toast('Carretinha removida.'); if (/^#carretinha-/.test(location.hash)) location.hash = '#carretinhas'; render(); } }
     else if (k === 'lote-doc') modalLote();
     else if (k === 'limpa-doc') modalLimpa();
     else if (k === 'limpa-ok') limpaRemover();
@@ -3150,14 +3265,14 @@ $('#global-search').innerHTML = searchBox('all', 'Buscar placa ou condutor', 'q-
 seedLog();
 
 /* ----- filtro global por filial: os registros de outras filiais saem das listas (ficam guardados em HID) enquanto o filtro está ativo ----- */
-const FARR = { VEH, COND, DOCS, MULTAS, CHECK, MANUT, OCORR, USO, LOG };
+const FARR = { CARR, VEH, COND, DOCS, MULTAS, CHECK, MANUT, OCORR, USO, LOG };
 function aplicarFilial(nova) {
   Object.keys(FARR).forEach(k => { const a = FARR[k]; a.forEach((x, i) => { if (x.__i === undefined) x.__i = -1e6 + i; }); });
   Object.keys(FARR).forEach(k => { FARR[k].push(...HID[k]); HID[k].length = 0; FARR[k].sort((a, b) => (a.__i - b.__i)); FARR[k].forEach((x, i) => x.__i = i); });
   FIL = nova;
   if (nova !== 'Todas') {
     const vf = {}, cf = {}; VEH.forEach(v => vf[v.placa] = v.filial); COND.forEach(c => cf[c.id] = c.filial);
-    const pr = { VEH:v => v.filial === nova, COND:c => c.filial === nova, DOCS:d => (d.dono === 'veiculo' ? vf[d.ref] : cf[d.ref]) === nova, MULTAS:m => vf[m.placa] === nova, CHECK:c => vf[c.placa] === nova, MANUT:m => vf[m.placa] === nova,
+    const pr = { CARR:() => true, VEH:v => v.filial === nova, COND:c => c.filial === nova, DOCS:d => d.dono === 'carretinha' || (d.dono === 'veiculo' ? vf[d.ref] : cf[d.ref]) === nova, MULTAS:m => vf[m.placa] === nova, CHECK:c => vf[c.placa] === nova, MANUT:m => vf[m.placa] === nova,
       OCORR:o => vf[o.placa] === nova, USO:u => vf[u.placa] === nova, LOG:a => a.filial === nova };
     Object.keys(FARR).forEach(k => { const a = FARR[k], keep = [], out = []; a.forEach(x => (pr[k](x) ? keep : out).push(x)); a.length = 0; a.push(...keep); HID[k].push(...out); });
   }
@@ -3261,16 +3376,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#luma-c
 
 /* ----- acesso (login e perfis) e banco de dados: Google Sheets + Drive via Apps Script próprio da frota ----- */
 const API_URL_PADRAO = 'https://script.google.com/macros/s/AKfycby7VyGv57b-QAJnh53SbTyGokwDvjbjq9q0NsURsi9vwcj1DV5jAVm7_WUO1EYKCmq5ew/exec';   // opcional: cole aqui a URL /exec do seu Apps Script para os usuários não precisarem digitar
-const DBT = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG'];
+const DBT = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR'];
 const TODAS_FILIAIS = FILIAIS.slice();
 const AUTH = { real:false, demo:false, usuario:null, token:'', lembrar:true, expirou:false, idAnterior:null };
 const DB = { pronto:false, estado:'local', versoes:{}, hash:{}, timer:null, salvando:false, envios:0, msg:'', avisouArq:false, poll:null, seed:null, saindo:false };
 const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
-const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
-const FORM_TAB = { veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
+const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
+const ACT_TAB = { 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const FORM_TAB = { carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
 const sessGet = () => { try { return sessionStorage.getItem('ug-sessao') || localStorage.getItem('ug-sessao') || ''; } catch (_) { return ''; } };

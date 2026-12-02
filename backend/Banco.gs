@@ -8,13 +8,13 @@
  *   GEMINI_MODEL                  -> opcional (padrão gemini-3.8-flash)
  *   DRIVE_FOLDER_ID           -> opcional; se vazio, cria a pasta "Frota Unigás - Documentos"
  */
-var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG'];
-var ABAS = { VEH: 'DB_Veiculos', COND: 'DB_Condutores', DOCS: 'DB_Documentos', MULTAS: 'DB_Multas', CHECK: 'DB_Checklists', MANUT: 'DB_Manutencoes', OCORR: 'DB_Ocorrencias', USO: 'DB_Uso_Frota', LOG: 'DB_Alertas', ARQ: 'DB_Arquivos', CFG: 'DB_Config' };
+var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR'];
+var ABAS = { VEH: 'DB_Veiculos', CARR: 'DB_Carretinhas', COND: 'DB_Condutores', DOCS: 'DB_Documentos', MULTAS: 'DB_Multas', CHECK: 'DB_Checklists', MANUT: 'DB_Manutencoes', OCORR: 'DB_Ocorrencias', USO: 'DB_Uso_Frota', LOG: 'DB_Alertas', ARQ: 'DB_Arquivos', CFG: 'DB_Config' };
 var ABA_USU = 'DB_Usuarios', ABA_SES = 'DB_Sessoes', ABA_AUD = 'DB_Auditoria';
 var COLS_USU = ['id', 'nome', 'email', 'perfil', 'filiais', 'ativo', 'salt', 'hash', 'trocarSenha', 'tentativas', 'bloqueadoAte', 'criadoEm', 'ultimoLogin'];
 var PERFIS = {
   admin:    { nome: 'Administrador', escrita: TABELAS.slice(), usuarios: true },
-  gestor:   { nome: 'Gestor',        escrita: ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'] },
+  gestor:   { nome: 'Gestor',        escrita: ['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'] },
   operador: { nome: 'Operador',      escrita: ['CHECK', 'OCORR', 'USO', 'ARQ'] },
   consulta: { nome: 'Consulta',      escrita: [] }
 };
@@ -39,6 +39,7 @@ function instalar() {
   pastaRaiz_();
   Logger.log('Pronto. Agora implante como App da Web.');
 }
+function abaTab_(t) { return aba_(SpreadsheetApp.getActive(), ABAS[t], ['chave', 'json (não editar)']); }
 function aba_(ss, nome, cab) {
   var sh = ss.getSheetByName(nome);
   if (!sh) { sh = ss.insertSheet(nome); sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold'); sh.setFrozenRows(1); }
@@ -139,7 +140,7 @@ function trocarSenha_(u, req) {
 }
 
 /* ---------- escopo por filial ---------- */
-function todasLinhas_(t) { var sh = SpreadsheetApp.getActive().getSheetByName(ABAS[t]), n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 2, n, 1).getValues().map(function (r) { return r[0]; }).filter(String) : []; }
+function todasLinhas_(t) { var sh = abaTab_(t), n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 2, n, 1).getValues().map(function (r) { return r[0]; }).filter(String) : []; }
 function escopo_(u) { var f = u.filiais || []; return f.indexOf('*') >= 0 ? null : f; }
 function mapas_(extraVeh, extraCond) {
   var vf = {}, cf = {};
@@ -149,12 +150,12 @@ function mapas_(extraVeh, extraCond) {
 }
 function filialDe_(t, o, m) {
   if (t === 'VEH' || t === 'COND' || t === 'LOG') return o.filial;
-  if (t === 'DOCS') return o.dono === 'veiculo' ? m.vf[o.ref] : m.cf[o.ref];
+  if (t === 'DOCS') return o.dono === 'carretinha' ? null : o.dono === 'veiculo' ? m.vf[o.ref] : m.cf[o.ref];
   if (t === 'MULTAS' || t === 'CHECK' || t === 'MANUT' || t === 'OCORR' || t === 'USO') return m.vf[o.placa];
   return null;
 }
 function dentro_(esc, f) { return esc === null || f === null || (f !== undefined && esc.indexOf(f) >= 0); }
-function chaveDe_(t, o) { return t === 'VEH' ? o.placa : t === 'CFG' ? 'cfg' : o.id; }
+function chaveDe_(t, o) { return t === 'VEH' || t === 'CARR' ? o.placa : t === 'CFG' ? 'cfg' : o.id; }
 
 function versoes_() { var p = PropertiesService.getScriptProperties(), o = {}; TABELAS.forEach(function (t) { o[t] = Number(p.getProperty('v_' + t) || 0); }); return o; }
 function ler_(u) {
@@ -198,7 +199,7 @@ function salvar_(u, req) {
       cols.forEach(function (k) { var v = o[k]; if (typeof v === 'string' && ISO.test(v)) v = Utilities.formatDate(new Date(v), tz, 'dd/MM/yyyy HH:mm'); row.push(v === undefined || v === null || typeof v === 'object' ? '' : v); });
       return row;
     });
-    var sh = SpreadsheetApp.getActive().getSheetByName(ABAS[t]), larg = 2 + cols.length;
+    var sh = abaTab_(t), larg = 2 + cols.length;
     sh.clearContents(); sh.getRange(1, 1, 1, larg).setValues([['chave', 'json (não editar)'].concat(cols)]).setFontWeight('bold');
     if (dados.length) sh.getRange(2, 1, dados.length, larg).setValues(dados);
     sh.setFrozenRows(1);

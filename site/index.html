@@ -1796,7 +1796,7 @@ const viewChecklists = () => listView({
   rows:() => [...CHECK].sort((a, b) => b.data - a.data), one:'checklist', many:'checklists',
   match:(c, f, q) => (!q || norm(c.placa + ' ' + condBy(c.condutorId).nome).includes(q)) && (f.resultado === 'Todos' || c.resultado === f.resultado) && (f.tipo === 'Todos' || c.tipo === f.tipo),
   cols:[{ h:'Data', f:c => fmt(c.data) }, { h:'Veículo', f:c => vLink(c.placa) }, { h:'Condutor', f:c => cLink(c.condutorId) }, { h:'Tipo', f:c => c.tipo },
-    { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(c.itens.join(', ')) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button>` }],
+    { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(c.itens.join(', ')) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button> <button class="btn sm" data-act="reg-rm" data-t="CHECK" data-id="${c.id}">Excluir</button>` }],
   go:c => '#veiculo-' + c.placa
 });
 
@@ -1963,7 +1963,7 @@ function viewFichaVeiculo(placa) {
   else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções preventivas e corretivas</h2><button class="btn primary" data-act="man-novo" data-placa="${v.placa}">${ico('plus')}Nova manutenção</button></div>${table([{ h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>` }, { h:'Tipo', f:m => m.tipo },
       { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) }, { h:'Custo', a:'r num', f:m => brl(m.custo) },
       { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => m.status === 'Concluída' ? '—' : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button>` }], mn)}</div>`;
-  else if (TAB.cur === 'Ocorrências') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de ocorrências</h2><button class="btn primary" data-act="oc-novo" data-placa="${v.placa}">${ico('plus')}Registrar ocorrência</button></div>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) }, { h:'Condutor', f:o => cLink(o.condutorId) }, { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }], oc, null, 'Nenhuma ocorrência registrada.')}</div>`;
+  else if (TAB.cur === 'Ocorrências') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de ocorrências</h2><button class="btn primary" data-act="oc-novo" data-placa="${v.placa}">${ico('plus')}Registrar ocorrência</button></div>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) }, { h:'Condutor', f:o => cLink(o.condutorId) }, { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }, { h:'', f:o => `<button class="btn sm" data-act="reg-rm" data-t="OCORR" data-id="${o.id}">Excluir</button>` }], oc, null, 'Nenhuma ocorrência registrada.')}</div>`;
   else body = `<div class="card"><h2>Anexos</h2><p class="sub">Documentos, notas fiscais e comprovantes deste veículo</p><div class="list">${anexos.map(a => `<div class="row"><span class="file-ico">${ico('file')}</span><div class="grow"><span class="t">${esc(a.n)}</span><small>${esc(a.o)} · ${fmt(a.d)}</small></div>${arqBtn(a.id, a.n)}</div>`).join('')}</div></div>`;
 
   const html = `<a class="back" href="#veiculos">${ico('back')}Voltar para veículos</a>
@@ -2122,14 +2122,14 @@ function modalVeiculo() {
     <label class="field" id="f-loc-w" hidden>Locadora<span class="combo"><input class="plain" name="locadora" data-combo="loc" placeholder="Ex.: Localiza Fleet" autocomplete="off" role="combobox" aria-expanded="false"><div class="combo-list" hidden></div></span></label>
     <label class="field" id="f-val-w" hidden>Valor da locação (R$ por mês)<input class="plain" name="locacao" inputmode="decimal" placeholder="Ex.: 3.200,00" autocomplete="off"></label>
     <label class="field" id="f-ini-w"hidden>Início do contrato<input class="plain" name="locIni" type="date"></label>
-    <label class="field" id="f-fim-w"hidden>Fim do contrato<input class="plain" name="locFim" type="date"></label>
+    <label class="field" id="f-fim-w"hidden>Fim do contrato <small>(opcional)</small><input class="plain" name="locFim" type="date"></label>
     <label class="field" id="f-kmc-w"hidden>Km contratado (total, opcional)<input class="plain" name="kmContrato" inputmode="numeric" placeholder="Ex.: 80000" autocomplete="off"></label></div>
     <div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">Salvar veículo</button></div></form>`);
 }
 const posseErro = (d, o) => { if (d.posse !== 'Alugado') { o.posse = 'Próprio'; o.locadora = ''; o.locacao = 0; o.locIni = null; o.locFim = null; o.kmContrato = 0; return ''; } const loc = (d.locadora || '').trim(), val = numBR(d.locacao);
   if (!loc) return 'Informe a locadora do veículo alugado.'; if (!(val > 0)) return 'Informe o valor mensal da locação (maior que zero).'; if (val > 200000) return 'Valor da locação parece alto demais. Confira.';
-  if (!d.locFim) return 'Informe a data de fim do contrato de locação.'; const fim = new Date(d.locFim + 'T00:00:00'), ini = d.locIni ? new Date(d.locIni + 'T00:00:00') : null;
-  if (isNaN(fim) || (ini && isNaN(ini))) return 'Data do contrato inválida.'; if (ini && fim <= ini) return 'O fim do contrato deve ser depois do início.'; if (fim.getFullYear() > TODAY.getFullYear() + 10) return 'Fim do contrato muito distante. Confira o ano.';
+  const fim = d.locFim ? new Date(d.locFim + 'T00:00:00') : null, ini = d.locIni ? new Date(d.locIni + 'T00:00:00') : null;
+  if ((fim && isNaN(fim)) || (ini && isNaN(ini))) return 'Data do contrato inválida.'; if (ini && fim && fim <= ini) return 'O fim do contrato deve ser depois do início.'; if (fim && fim.getFullYear() > TODAY.getFullYear() + 10) return 'Fim do contrato muito distante. Confira o ano.';
   const kmc = parseInt(String(d.kmContrato || '').replace(/\D/g, ''), 10) || 0; o.locIni = ini; o.locFim = fim; o.kmContrato = kmc; o.posse = 'Alugado'; o.locadora = loc.slice(0, 60); o.locacao = Math.round(val * 100) / 100; return ''; };
 function posseToggle() { const s = $('#modal-root select[name="posse"]'); if (!s) return; const a = s.value === 'Alugado'; ['f-loc-w', 'f-val-w', 'f-ini-w', 'f-fim-w', 'f-kmc-w'].forEach(i => { const e = $('#' + i); if (e) e.hidden = !a; }); }
 function avisoDoc() {
@@ -2280,7 +2280,7 @@ function modalMultaGer(id) {
     <label class="field">Recurso protocolado em<input class="plain" name="recursoEm" type="date" value="${dv(m.recursoEm)}" max="${iso(TODAY)}"></label>
     ${al ? `<label class="field full">Locadora notificada em<input class="plain" name="locNotif" type="date" value="${dv(m.locNotif)}" max="${iso(TODAY)}"></label>` : ''}</div>
     <div class="aviso">${m.status === 'Paga' ? 'Multa já paga.' : z && z.dias >= 0 ? `Pagando até ${fmt(m.prazo)} há 20% de desconto: ${brl(Math.round(m.valor * 80) / 100)} (confirme as regras do órgão autuador).` : 'Prazo de indicação/defesa encerrado: sem desconto de 20%.'} ${al ? 'Veículo alugado: avise a locadora para ela indicar o condutor ao órgão.' : ''}</div>
-    <div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button>${m.status !== 'Paga' ? `<button type="button" class="btn" data-act="multa-pago" data-id="${m.id}">Registrar pagamento</button>` : ''}<button class="btn primary" type="submit">Salvar</button></div></form>`);
+    <div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn danger mr-auto" data-act="reg-rm" data-t="MULTAS" data-id="${m.id}">Excluir</button><button type="button" class="btn" data-act="close-modal">Cancelar</button>${m.status !== 'Paga' ? `<button type="button" class="btn" data-act="multa-pago" data-id="${m.id}">Registrar pagamento</button>` : ''}<button class="btn primary" type="submit">Salvar</button></div></form>`);
 }
 function modalPagamento(id) {
   const m = MULTAS.find(x => x.id === id); if (!m) return;
@@ -2415,7 +2415,7 @@ function modalEditVeiculo(placa) {
     <label class="field" id="f-loc-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Locadora<span class="combo"><input class="plain" name="locadora" value="${esc(v.locadora || '')}" data-combo="loc" placeholder="Ex.: Localiza Fleet" autocomplete="off" role="combobox" aria-expanded="false"><div class="combo-list" hidden></div></span></label>
     <label class="field" id="f-val-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Valor da locação (R$ por mês)<input class="plain" name="locacao" value="${v.locacao ? String(v.locacao.toFixed(2)).replace('.', ',') : ''}" inputmode="decimal" placeholder="Ex.: 3.200,00" autocomplete="off"></label>
     <label class="field" id="f-ini-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Início do contrato<input class="plain" name="locIni" type="date"${v.locIni ? ' value="' + iso(v.locIni) + '"' : ''}></label>
-    <label class="field" id="f-fim-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Fim do contrato<input class="plain" name="locFim" type="date"${v.locFim ? ' value="' + iso(v.locFim) + '"' : ''}></label>
+    <label class="field" id="f-fim-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Fim do contrato <small>(opcional)</small><input class="plain" name="locFim" type="date"${v.locFim ? ' value="' + iso(v.locFim) + '"' : ''}></label>
     <label class="field" id="f-kmc-w"${v.posse === 'Alugado' ? '' : ' hidden'}>Km contratado (total, opcional)<input class="plain" name="kmContrato" inputmode="numeric" placeholder="Ex.: 80000" autocomplete="off"${v.kmContrato ? ' value="' + v.kmContrato + '"' : ''}></label>
     <label class="field">Renavam<input class="plain" name="renavam" value="${esc(v.renavam)}"></label><label class="field">Chassi<input class="plain" name="chassi" value="${esc(v.chassi)}"></label></div>${acoesForm('Salvar alterações')}</form>`, true);
 }
@@ -2549,7 +2549,7 @@ function carrCampos(c) { c = c || {}; const a = c.posse === 'Alugado';
     <label class="field">Propriedade<select id="f-posse" name="posse">${optL(['Próprio', 'Alugado'], c.posse || 'Próprio')}</select></label>
     <label class="field" id="f-loc-w"${a ? '' : ' hidden'}>Locadora<input class="plain" name="locadora" value="${esc(c.locadora || '')}" autocomplete="off"></label>
     <label class="field" id="f-val-w"${a ? '' : ' hidden'}>Valor da locação (R$ por mês)<input class="plain" name="locacao" inputmode="decimal" value="${c.locacao ? String(c.locacao.toFixed(2)).replace('.', ',') : ''}"></label>
-    <label class="field" id="f-fim-w"${a ? '' : ' hidden'}>Fim do contrato<input class="plain" name="locFim" type="date"${c.locFim ? ' value="' + iso(c.locFim) + '"' : ''}></label>
+    <label class="field" id="f-fim-w"${a ? '' : ' hidden'}>Fim do contrato <small>(opcional)</small><input class="plain" name="locFim" type="date"${c.locFim ? ' value="' + iso(c.locFim) + '"' : ''}></label>
     <label class="field full">Observações<input class="plain" name="obs" value="${esc(c.obs || '')}" placeholder="Opcional"></label></div>`; }
 function modalCarretinha(placa) { const c = placa ? carrBy(placa) : null;
   openModal(`<h2>${c ? 'Editar carretinha' : 'Nova carretinha'}</h2><form data-form="${c ? 'carr-edit' : 'carr'}"${c ? ` data-placa="${esc(c.placa)}"` : ''} novalidate>${carrCampos(c)}${acoesForm(c ? 'Salvar alterações' : 'Salvar carretinha', c ? `<button type="button" class="btn danger mr-auto" data-act="carr-rm" data-placa="${esc(c.placa)}">Remover</button>` : '')}</form>`, true); }
@@ -3129,6 +3129,9 @@ document.addEventListener('click', e => {
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
     else if (k === 'man-rm') modalExcluirMan(a.dataset.id);
+    else if ((k === 'reg-rm' || k === 'reg-rm-ok') && AUTH.usuario && !podeEscrever(a.dataset.t)) toast('O seu perfil não permite excluir este registro.');
+    else if (k === 'reg-rm') { const T = { MULTAS:[MULTAS, 'multa'], CHECK:[CHECK, 'checklist'], OCORR:[OCORR, 'ocorrência'] }[a.dataset.t], r = T && T[0].find(x => String(x.id) === a.dataset.id); if (r) openModal(`<h2>Excluir ${T[1]}?</h2><p><b>${esc(r.placa || '')}</b></p><div class="aviso">O registro será apagado do sistema. Esta ação não pode ser desfeita.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="reg-rm-ok" data-t="${a.dataset.t}" data-id="${esc(a.dataset.id)}">Excluir</button></div>`); }
+    else if (k === 'reg-rm-ok') { const L = { MULTAS, CHECK, OCORR }[a.dataset.t], i = L ? L.findIndex(x => String(x.id) === a.dataset.id) : -1; if (i >= 0) { L.splice(i, 1); closeModal(); toast('Registro excluído.'); render(); } }
     else if (k === 'man-rm-ok') { const i = MANUT.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const m = MANUT[i]; MANUT.splice(i, 1); const v = vehBy(m.placa); if (v && v.status === 'Em manutenção' && !MANUT.some(x => x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo'; closeModal(); toast('Manutenção excluída.'); render(); } }
     else if (k === 'it-add') { const l = a.closest('.itens').querySelector('.it-list'); l.insertAdjacentHTML('beforeend', itemLinha({})); const n = l.lastElementChild.querySelector('input'); if (n) n.focus(); }
     else if (k === 'it-rm') { const b = a.closest('.itens'), l = b.querySelector('.it-list'); if (l.children.length > 1) a.closest('.it-row').remove(); else a.closest('.it-row').querySelectorAll('input').forEach(i => i.value = ''); itensSoma(b); }

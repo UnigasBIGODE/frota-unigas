@@ -912,6 +912,13 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
  select option:hover,select option:focus-visible{background:var(--accent-soft);outline:0}
  select option:checked{background:var(--accent-soft);font-weight:600}
 }
+
+.dt-wrap{position:relative;display:block}.dt-wrap .dt-txt{width:100%;padding-right:42px}.dt-wrap .dt-txt.bad{border-color:var(--crit-fg,#c62828)}
+.dt-btn{position:absolute;right:6px;top:50%;translate:0 -50%;width:32px;height:32px;border:0;background:transparent;color:var(--muted);border-radius:10px;cursor:pointer;display:grid;place-items:center}.dt-btn:hover{background:var(--accent-soft);color:var(--accent)}
+.dt-native{position:absolute;right:6px;top:0;width:1px;height:100%;opacity:0;pointer-events:none}
+.itens{display:flex;flex-direction:column;gap:6px}.itens>span{font-size:13px;font-weight:600;color:var(--ink-2)}.itens>span small{font-weight:400;color:var(--muted)}
+.it-row input.plain{height:42px;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.it-row input.plain:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.it-row .btn{height:42px}.it-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 38px;gap:8px}.it-row .btn{padding:0;min-width:0;justify-content:center}
+.it-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.it-foot b{font-size:15px}
 </style>
 </head>
 <body>
@@ -1808,7 +1815,7 @@ const viewManutencoes = () => listView({
     && (f.status === 'Todos' || (f.status === 'Pendentes' ? m.status !== 'Concluída' : m.status === f.status)),
   cols:[{ h:'Veículo', f:m => vLink(m.placa) }, { h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>` }, { h:'Tipo', f:m => m.tipo },
     { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) },
-    { h:'Custo', a:'r num', f:m => brl(m.custo) }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m) }],
+    { h:'Custo', a:'r num', f:m => brl(m.custo) + (m.itens && m.itens.length > 1 ? `<small>${m.itens.length} itens</small>` : '') }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m) }],
   go:m => '#veiculo-' + m.placa
 });
 
@@ -1848,7 +1855,7 @@ const viewAlertas = () => listView({
   go:null
 });
 
-const manAcao = m => m.status === 'Concluída' ? (m.nf ? arqBtn(m.nfId, m.nf, 'Nota') : '—') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button>`;
+const manAcao = m => `${m.status === 'Concluída' ? (m.nf ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
 function viewRelatorios() {
   const cartoes = [['alerts', 'Vencimentos de documentos', 'Lista de documentos, CNHs e cursos por data de vencimento.', 'file'],
     ['fines', 'Multas por condutor', 'Infrações, pontos e valores agrupados por condutor.', 'fine'],
@@ -2089,7 +2096,19 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 /* ---------- modais e avisos ---------- */
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = true; void t.offsetWidth; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
-function openModal(html, wide) { $('#modal-root').innerHTML = `<div class="scrim" data-act="close-modal-bg"><div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div></div>`; const f = $('#modal-root input,#modal-root select'); if (f) f.focus(); $$('#modal-root select').forEach(s => { if (s.name === 'placa' || s.name === 'condutorId' || s.options.length > 14) comboSelect(s); }); }
+function openModal(html, wide) { $('#modal-root').innerHTML = `<div class="scrim" data-act="close-modal-bg"><div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div></div>`; const f = $('#modal-root input,#modal-root select'); if (f) f.focus(); $$('#modal-root select').forEach(s => { if (s.name === 'placa' || s.name === 'condutorId' || s.options.length > 14) comboSelect(s); }); enhanceDates($('#modal-root')); }
+/* ----- datas digitáveis: caixa dd/mm/aaaa + calendário; o campo de data original continua sendo o que o formulário lê ----- */
+function enhanceDates(root) { if (!root) return; root.querySelectorAll('input[type=date]').forEach(n => { if (n.dataset.dt) return; n.dataset.dt = '1';
+  const w = document.createElement('span'), t = document.createElement('input'), b = document.createElement('button'); w.className = 'dt-wrap';
+  t.type = 'text'; t.className = 'plain dt-txt'; t.placeholder = 'dd/mm/aaaa'; t.inputMode = 'numeric'; t.maxLength = 10; t.autocomplete = 'off';
+  b.type = 'button'; b.className = 'dt-btn'; b.setAttribute('aria-label', 'Abrir calendário'); b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  const doTxt = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  t.value = doTxt(n.value); n.parentNode.insertBefore(w, n); w.append(t, b, n); n.classList.add('dt-native'); n.tabIndex = -1;
+  t.addEventListener('input', () => { let d = t.value.replace(/\D/g, '').slice(0, 8); t.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    if (d.length === 8) { const dd = +d.slice(0, 2), mm = +d.slice(2, 4), yy = +d.slice(4), x = new Date(yy, mm - 1, dd); n.value = x.getFullYear() === yy && x.getMonth() === mm - 1 && x.getDate() === dd && yy >= 1900 ? `${d.slice(4)}-${d.slice(2, 4)}-${d.slice(0, 2)}` : ''; t.classList.toggle('bad', !n.value); } else { n.value = ''; t.classList.remove('bad'); }
+    n.dispatchEvent(new Event('change', { bubbles:true })); });
+  n.addEventListener('change', () => { if (document.activeElement !== t) { t.value = doTxt(n.value); t.classList.remove('bad'); } });
+  b.addEventListener('click', () => { try { n.showPicker(); } catch (_) { n.focus(); } }); }); }
 const closeModal = () => { PEND_USO = null; $('#modal-root').innerHTML = ''; };
 function modalVeiculo() {
   openModal(`<h2>Novo veículo</h2><form data-form="veiculo" novalidate><div class="form-grid">
@@ -2323,18 +2342,10 @@ function multaInfToggle() { const s = $('#f-inf'); if (!s) return; const x = s.v
 /* ----- manutenção ----- */
 const MAN_ST = ['Agendada', 'Em andamento', 'Concluída'];
 function modalManutencao(placa) {
-  if (!VEH.length) { toast('Cadastre um veículo antes.'); return; } 
+  if (!VEH.length) { toast('Cadastre um veículo antes.'); return; }
   const p = placa || VEH[0].placa;
-  openModal(`<h2>Nova manutenção</h2><form data-form="manutencao" novalidate><div class="form-grid">
-    <label class="field">Veículo<select name="placa">${optV(p)}</select></label>
-    <label class="field">Tipo<select name="tipo"><option>Preventiva</option><option>Corretiva</option></select></label>
-    <label class="field full">Serviço<span class="combo"><input class="plain" name="desc" data-combo="serv" placeholder="Ex.: Troca de óleo e filtros" autocomplete="off" role="combobox" aria-expanded="false"><div class="combo-list" hidden></div></span></label>
-    <label class="field">Data prevista<input class="plain" name="prevista" type="date" value="${iso(addDays(7))}"></label>
-    <label class="field">Oficina<span class="combo"><input class="plain" name="oficina" data-combo="of" autocomplete="off" role="combobox" aria-expanded="false"><div class="combo-list" hidden></div></span></label>
-    <label class="field">Km previsto<input class="plain" name="km" inputmode="numeric" value="${vehBy(p).km}"></label>
-    <label class="field">Custo estimado (R$)<input class="plain" name="custo" value="0"></label>
-    <label class="field full">Situação<select name="status"><option>Agendada</option><option>Em andamento</option></select></label></div>
-    <div class="aviso">Datas já passadas ficam como “Atrasada” e geram alerta. Em andamento coloca o veículo em “Em manutenção”.</div>${acoesForm('Salvar manutenção')}</form>`, true);
+  openModal(`<h2>Nova manutenção</h2><form data-form="manutencao" novalidate>${manCampos(null, p)}<div class="aviso">Datas já passadas ficam como “Atrasada” e geram alerta. Em andamento coloca o veículo em “Em manutenção”.</div>${acoesForm('Salvar manutenção')}</form>`, true);
+  itensSoma($('#modal-root .itens'));
 }
 function modalAtualizarMan(id) {
   const m = MANUT.find(x => x.id === id); if (!m) return;
@@ -2344,12 +2355,36 @@ function modalAtualizarMan(id) {
     <div class="form-grid" id="f-conc" style="margin-top:14px" hidden>
       <label class="field">Data realizada<input class="plain" name="data" type="date" value="${iso(TODAY)}" max="${iso(TODAY)}"></label>
       <label class="field">Km na entrega<input class="plain" name="km" inputmode="numeric" value="${Math.max(m.km || 0, vehBy(m.placa).km)}"></label>
-      <label class="field">Custo final (R$)<input class="plain" name="custo" value="${String(m.custo || 0).replace('.', ',')}"></label>
-      <label class="field">Nota fiscal<input class="plain" name="arq" type="file" accept=".pdf,image/*"></label></div>
+      <label class="field">Nota fiscal<input class="plain" name="arq" type="file" accept=".pdf,image/*"></label>${itensCampo(itensDe(m))}</div>
     ${acoesForm('Salvar')}</form>`, true);
-  manToggle();
+  manToggle(); itensSoma($('#modal-root .itens'));
 }
 function manToggle() { const s = $('#f-mst'); if (s) $('#f-conc').hidden = s.value !== 'Concluída'; }
+
+
+/* ----- itens do orçamento (valor por item; o total é a soma) ----- */
+const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const itemLinha = it => `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="v" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${it.valor ? String(arred(it.valor).toFixed(2)).replace('.', ',') : ''}"><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`;
+const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(valor de cada item; o total é a soma)</small></span><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Total: <span class="it-total">R$ 0,00</span></b></div></div>`;
+function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-row [data-it=v]').forEach(i => { const v = numBR(i.value); if (isFinite(v) && v > 0) t += v; }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); return t; }
+function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-row')) { const d = r.querySelector('[data-it=d]').value.trim(), vs = r.querySelector('[data-it=v]').value.trim(); if (!d && !vs) continue; const v = vs ? numBR(vs) : 0; if (!isFinite(v) || v < 0) return { erro:'Valor inválido no item “' + (d || 'sem nome') + '”.' }; itens.push({ desc:d || 'Item', valor:arred(v) }); } return { itens, total:arred(itens.reduce((t, x) => t + x.valor, 0)) }; }
+const itensDe = m => m.itens && m.itens.length ? m.itens : (m.custo ? [{ desc:'Valor do orçamento', valor:m.custo }] : []);
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.it) itensSoma(e.target.closest('.itens')); });
+function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'Atrasada' ? 'Agendada' : (m.status || 'Agendada');
+  return `<div class="form-grid">
+    <label class="field">Veículo<select name="placa">${optV(m.placa || p)}</select></label>
+    <label class="field">Tipo<select name="tipo">${optL(['Preventiva', 'Corretiva'], m.tipo || 'Preventiva')}</select></label>
+    <label class="field full">Serviço<span class="combo"><input class="plain" name="desc" data-combo="serv" placeholder="Ex.: Troca de óleo e filtros" autocomplete="off" role="combobox" aria-expanded="false" value="${esc(m.desc || '')}"><div class="combo-list" hidden></div></span></label>
+    <label class="field">${st === 'Concluída' ? 'Data realizada' : 'Data prevista'}<input class="plain" name="prevista" type="date" value="${iso(ed ? (m.status === 'Concluída' ? m.data : m.prevista || m.data) : addDays(7))}"></label>
+    <label class="field">Oficina<span class="combo"><input class="plain" name="oficina" data-combo="of" autocomplete="off" role="combobox" aria-expanded="false" value="${esc(m.oficina || '')}"><div class="combo-list" hidden></div></span></label>
+    <label class="field">Km ${ed ? '' : 'previsto'}<input class="plain" name="km" inputmode="numeric" value="${ed ? (m.km || 0) : vehBy(p).km}"></label>
+    <label class="field">Situação<select name="status">${optL(MAN_ST, st)}</select></label>
+    ${itensCampo(itensDe(m))}</div>`; }
+function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
+  openModal(`<h2>Editar manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)} · ${esc(m.desc)}</p><form data-form="man-edit" data-id="${m.id}" novalidate>${manCampos(m)}${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="man-rm" data-id="${m.id}">Excluir</button>`)}</form>`, true);
+  itensSoma($('#modal-root .itens')); }
+function modalExcluirMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
+  openModal(`<h2>Excluir manutenção?</h2><p><b>${esc(m.placa)}</b> · ${esc(m.desc)}<br><small>${esc(m.oficina || '')} · ${brl(m.custo)}</small></p><div class="aviso">O registro e os valores dos itens serão apagados do sistema e deixam de contar nos custos. Esta ação não pode ser desfeita.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="man-rm-ok" data-id="${m.id}">Excluir</button></div>`); }
 
 /* ----- ocorrência ----- */
 function modalOcorrencia(placa) {
@@ -2386,8 +2421,9 @@ function modalEditVeiculo(placa) {
 }
 function modalEditCondutor(id) {
   const c = condBy(id); if (!c) return;
-  openModal(`<h2>Editar condutor</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">Matrícula ${c.matricula} (não pode ser alterada)</p><form data-form="cond-edit" data-id="${c.id}" novalidate><div class="form-grid">
+  openModal(`<h2>Editar condutor</h2><form data-form="cond-edit" data-id="${c.id}" novalidate><div class="form-grid">
     <label class="field full">Nome completo<input class="plain" name="nome" value="${esc(c.nome)}"></label>
+    <label class="field">Matrícula<input class="plain" name="matricula" value="${esc(c.matricula)}" autocomplete="off"></label><label class="field">Data de admissão<input class="plain" name="admissao" type="date"${c.admissao ? ' value="' + iso(c.admissao) + '"' : ''}></label>
     <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf === '—' ? '' : c.cpf}" placeholder="000.000.000-00" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${c.tel === '—' ? '' : esc(c.tel)}"></label>
     <label class="field full">E-mail<input class="plain" name="email" value="${c.email === '—' ? '' : esc(c.email)}" autocomplete="off"></label>
     <label class="field">Cargo<input class="plain" name="cargo" value="${esc(c.cargo)}"></label><label class="field">Situação<select name="status">${optL(COND_ST, c.status)}</select></label>
@@ -2677,25 +2713,43 @@ function salvarExtra(f, d) {
     closeModal(); toast(`Multa ${ait} registrada${paga ? (comp[0] ? ', com comprovante de pagamento.' : ' como paga.') : '.'}`); render(); return true;
   }
   if (fm === 'manutencao') {
-    const prev = d.prevista ? paraDia(d.prevista) : null, km = numBR(d.km), custo = numBR(d.custo);
+    const prev = d.prevista ? paraDia(d.prevista) : null, km = numBR(d.km), it = itensLer(f);
     if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
-    if (!prev) { err.textContent = 'Informe a data prevista.'; return true; }
+    if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
     if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-    if (!isFinite(custo) || custo < 0) { err.textContent = 'Informe um custo válido (pode ser 0).'; return true; }
-    const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
-    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null });
+    if (it.erro) { err.textContent = it.erro; return true; }
+    if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
+    const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status, custo = it.total;
+    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null });
+    if (st === 'Concluída') subirKm(d.placa, km);
     const v = vehBy(d.placa); if (st === 'Em andamento' && v.status === 'Ativo') v.status = 'Em manutenção';
     closeModal(); toast(`Manutenção registrada (${st.toLowerCase()}).`); render(); return true;
+  }
+  if (fm === 'man-edit') {
+    const m = MANUT.find(x => x.id === f.dataset.id); if (!m) return true;
+    const prev = d.prevista ? paraDia(d.prevista) : null, km = numBR(d.km), it = itensLer(f), velha = m.placa;
+    if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
+    if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
+    if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
+    if (it.erro) { err.textContent = it.erro; return true; }
+    if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
+    const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
+    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st });
+    if (st === 'Concluída') subirKm(m.placa, km);
+    [velha, m.placa].forEach(p => { const v = vehBy(p); if (!v) return; const and = MANUT.some(x => x.placa === p && x.status === 'Em andamento');
+      if (and && v.status === 'Ativo') v.status = 'Em manutenção'; else if (!and && v.status === 'Em manutenção') v.status = 'Ativo'; });
+    closeModal(); toast('Manutenção atualizada.'); render(); return true;
   }
   if (fm === 'man-upd') {
     const m = MANUT.find(x => x.id === f.dataset.id), v = vehBy(m.placa);
     if (d.status === 'Concluída') {
-      const data = d.data ? paraDia(d.data) : null, km = numBR(d.km), custo = numBR(d.custo);
+      const data = d.data ? paraDia(d.data) : null, km = numBR(d.km), it = itensLer(f);
       if (!data || data > hoje) { err.textContent = 'Informe a data realizada (não futura).'; return true; }
       if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-      if (!isFinite(custo) || custo < 0) { err.textContent = 'Informe o custo final.'; return true; }
+      if (it.erro) { err.textContent = it.erro; return true; }
+      const custo = it.total;
       const arq = registrarArquivos(filesOf(f, 'arq'), { placa:m.placa, cat:'Manutenções' });
-      m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
+      m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; m.itens = it.itens; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
       if (v.status === 'Em manutenção' && !MANUT.some(x => x !== m && x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo';
       toast('Manutenção concluída. Os alertas dela serão encerrados na próxima verificação.');
     } else {
@@ -2731,6 +2785,10 @@ function salvarExtra(f, d) {
   if (fm === 'cond-edit') {
     const c = condBy(f.dataset.id), cpf = d.cpf.replace(/\D/g, '');
     if (d.nome.trim().split(/\s+/).length < 2) { err.textContent = 'Informe o nome completo.'; return true; }
+    const mat = String(d.matricula || '').trim(); if (!mat) { err.textContent = 'Informe a matrícula.'; return true; }
+    if (COND.some(x => x !== c && String(x.matricula).toLowerCase() === mat.toLowerCase())) { err.textContent = 'Esta matrícula já pertence a ' + COND.find(x => x !== c && String(x.matricula).toLowerCase() === mat.toLowerCase()).nome + '.'; return true; }
+    const adm = d.admissao ? paraDia(d.admissao) : null; if (adm && adm > new Date(TODAY)) { err.textContent = 'A data de admissão não pode ser futura.'; return true; }
+    c.matricula = mat; c.admissao = adm || c.admissao;
     if (cpf && cpf.length !== 11) { err.textContent = 'CPF deve ter 11 números (ou deixe em branco para preencher depois).'; return true; }
     if (cpf && cpfEmUso(cpf, c)) { err.textContent = 'Este CPF já está cadastrado para ' + COND.find(x => x !== c && x.cpf.replace(/\D/g, '') === cpf).nome + '.'; return true; }
     if (cpf && cpf !== c.cpf.replace(/\D/g, '') && !cpfValido(cpf)) { err.textContent = 'CPF inválido. Confira os números.'; return true; }
@@ -3069,6 +3127,11 @@ document.addEventListener('click', e => {
     else if (k === 'multa-novo') modalMulta(a.dataset.placa);
     else if (k === 'man-novo') modalManutencao(a.dataset.placa);
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
+    else if (k === 'man-edit') modalEditMan(a.dataset.id);
+    else if (k === 'man-rm') modalExcluirMan(a.dataset.id);
+    else if (k === 'man-rm-ok') { const i = MANUT.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const m = MANUT[i]; MANUT.splice(i, 1); const v = vehBy(m.placa); if (v && v.status === 'Em manutenção' && !MANUT.some(x => x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo'; closeModal(); toast('Manutenção excluída.'); render(); } }
+    else if (k === 'it-add') { const l = a.closest('.itens').querySelector('.it-list'); l.insertAdjacentHTML('beforeend', itemLinha({})); const n = l.lastElementChild.querySelector('input'); if (n) n.focus(); }
+    else if (k === 'it-rm') { const b = a.closest('.itens'), l = b.querySelector('.it-list'); if (l.children.length > 1) a.closest('.it-row').remove(); else a.closest('.it-row').querySelectorAll('input').forEach(i => i.value = ''); itensSoma(b); }
     else if (k === 'oc-novo') modalOcorrencia(a.dataset.placa);
     else if (k === 'edit-veic') modalEditVeiculo(a.dataset.placa);
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
@@ -3384,8 +3447,8 @@ const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
-const FORM_TAB = { carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
+const ACT_TAB = { 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const FORM_TAB = { 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
 const sessGet = () => { try { return sessionStorage.getItem('ug-sessao') || localStorage.getItem('ug-sessao') || ''; } catch (_) { return ''; } };

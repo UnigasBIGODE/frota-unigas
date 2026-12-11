@@ -919,6 +919,7 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .itens{display:flex;flex-direction:column;gap:6px}.itens>span{font-size:13px;font-weight:600;color:var(--ink-2)}.itens>span small{font-weight:400;color:var(--muted)}
 .it-row input.plain{height:42px;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.it-row input.plain:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.it-row .btn{height:42px}.it-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 38px;gap:8px}.it-row .btn{padding:0;min-width:0;justify-content:center}
 .it-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.it-foot b{font-size:15px}
+.search .inp input,.search .inp input:focus,.search .inp input:focus-visible{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important}
 </style>
 </head>
 <body>
@@ -1855,7 +1856,7 @@ const viewAlertas = () => listView({
   go:null
 });
 
-const manAcao = m => `${m.status === 'Concluída' ? (m.nf ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
+const manAcao = (m, semNota) => `${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
 function viewRelatorios() {
   const cartoes = [['alerts', 'Vencimentos de documentos', 'Lista de documentos, CNHs e cursos por data de vencimento.', 'file'],
     ['fines', 'Multas por condutor', 'Infrações, pontos e valores agrupados por condutor.', 'fine'],
@@ -1962,7 +1963,7 @@ function viewFichaVeiculo(placa) {
   else if (TAB.cur === 'Uso') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de uso</h2>${usoAtual(v.placa) ? '' : `<button class="btn primary" data-act="uso-saida" data-placa="${v.placa}">${ico('plus')}Registrar saída</button>`}</div>${table(usoCols(false, true), USO.filter(u => u.placa === placa), null, 'Nenhuma saída registrada para este veículo.')}</div>`;
   else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções preventivas e corretivas</h2><button class="btn primary" data-act="man-novo" data-placa="${v.placa}">${ico('plus')}Nova manutenção</button></div>${table([{ h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>` }, { h:'Tipo', f:m => m.tipo },
       { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) }, { h:'Custo', a:'r num', f:m => brl(m.custo) },
-      { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => m.status === 'Concluída' ? '—' : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button>` }], mn)}</div>`;
+      { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m, true) }], mn)}</div>`;
   else if (TAB.cur === 'Ocorrências') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de ocorrências</h2><button class="btn primary" data-act="oc-novo" data-placa="${v.placa}">${ico('plus')}Registrar ocorrência</button></div>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) }, { h:'Condutor', f:o => cLink(o.condutorId) }, { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }, { h:'', f:o => `<button class="btn sm" data-act="reg-rm" data-t="OCORR" data-id="${o.id}">Excluir</button>` }], oc, null, 'Nenhuma ocorrência registrada.')}</div>`;
   else body = `<div class="card"><h2>Anexos</h2><p class="sub">Documentos, notas fiscais e comprovantes deste veículo</p><div class="list">${anexos.map(a => `<div class="row"><span class="file-ico">${ico('file')}</span><div class="grow"><span class="t">${esc(a.n)}</span><small>${esc(a.o)} · ${fmt(a.d)}</small></div>${arqBtn(a.id, a.n)}</div>`).join('')}</div></div>`;
 

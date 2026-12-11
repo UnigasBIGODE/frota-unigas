@@ -115,12 +115,12 @@ function login_(req) {
   if (!email || !senha) return falha_(msg);
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    var u = usuarios_().filter(function (x) { return String(x.email).toLowerCase() === email; })[0];
-    if (!u) { auditar_(email, 'login_falhou', 'usuário inexistente'); return falha_(msg); }
+    var u = usuarios_().filter(function (x) { return String(x.email).trim().toLowerCase() === email; })[0];
+    if (!u) { auditar_(email, 'login_falhou', 'e-mail não cadastrado'); return falha_(msg); }
     if (u.bloqueadoAte > agora_()) return falha_('Acesso bloqueado por tentativas. Tente de novo em ' + Math.ceil((u.bloqueadoAte - agora_()) / 60000) + ' min.');
     if (hashSenha_(senha, u.salt) !== u.hash) {
       u.tentativas++; if (u.tentativas >= MAX_TENT) { u.bloqueadoAte = agora_() + BLOQ_MIN * 60000; u.tentativas = 0; auditar_(email, 'bloqueio', 'excesso de tentativas'); }
-      salvaUsuario_(u); auditar_(email, 'login_falhou', 'senha'); return falha_(msg);
+      salvaUsuario_(u); auditar_(email, 'login_falhou', 'senha incorreta (tentativa ' + (u.tentativas || MAX_TENT) + ' de ' + MAX_TENT + ')'); return falha_(msg);
     }
     if (!u.ativo) { auditar_(email, 'login_falhou', 'usuário inativo'); return falha_('Usuário desativado. Procure o administrador.'); }
     u.tentativas = 0; u.bloqueadoAte = 0; u.ultimoLogin = new Date().toISOString(); salvaUsuario_(u);
@@ -278,7 +278,7 @@ function admUsuarios_(u, req) {
         alvo.email = emailNovo;
       }
       var perfilAntes = alvo.perfil;
-      alvo.nome = nomeNovo; alvo.perfil = perfil; alvo.ativo = ativo; alvo.filiais = fil2; salvaUsuario_(alvo);
+      alvo.nome = nomeNovo; alvo.perfil = perfil; alvo.ativo = ativo; alvo.filiais = fil2; if (req.desbloquear || mudouEmail) { alvo.tentativas = 0; alvo.bloqueadoAte = 0; } salvaUsuario_(alvo);
       if (!ativo || perfil !== perfilAntes || mudouEmail) encerraSessoes_(alvo.id, alvo.id === u.id ? sha_(String(req.token)) : null);
       auditar_(u.email, 'usuario_editado', alvo.email + ' -> ' + perfil + (ativo ? '' : ' (desativado)')); return { ok: true, usuario: publico_(alvo) };
     }

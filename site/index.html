@@ -1310,6 +1310,8 @@ function prazos() {
 }
 const alertasAtivos = () => prazos().filter(p => p.n.cls !== 'ok');
 const docsOf = (dono, ref) => DOCS.filter(d => d.dono === dono && d.ref === ref).sort((a, b) => a.venc - b.venc);
+const docSit = (dono, ref) => { const ds = DOCS.filter(d => d.dono === dono && d.ref === ref); return !ds.length ? 'sem' : ds.some(d => d.semArquivo || !d.arqId && !d.arquivo) ? 'semArq' : 'ok'; };
+const docSitOk = (dono, ref, f) => f === 'Sem documentos' ? docSit(dono, ref) === 'sem' : f === 'Sem arquivo anexado' ? docSit(dono, ref) === 'semArq' : true;
 const worstDoc = (dono, ref) => { const ds = docsOf(dono, ref); return ds.length ? ds[0] : null; };
 
 /* =====================================================================
@@ -1643,13 +1645,13 @@ const viewVeiculos = () => listView({
     { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS] },
     { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] },
     { type:'select', name:'ctr', label:'Contrato', options:['Todos', 'Vencido', 'Vence em 30 dias', 'Vence em 90 dias', 'Vigente'] },
-    { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia'] }],
+    { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos', 'Sem arquivo anexado'] }],
   rows:() => VEH, noun:'', one:'veículo', many:'veículos',
   match:(v, f, q) => {
     const c = v.condutorId ? condBy(v.condutorId).nome : ''; const w = worstDoc('veiculo', v.placa); const n = w ? nivel(diffDays(w.venc), w.tipo) : { cls:'ok' };
     return (!q || norm(v.placa + ' ' + v.marca + ' ' + v.modelo + ' ' + c + ' ' + (v.locadora || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || v.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
       && (f.status === 'Todos' || v.status === f.status) && (f.filial === 'Todos' || v.filial === f.filial) && (f.posse === 'Todos' || v.posse === f.posse) && ctrOk(v, f.ctr)
-      && (f.doc === 'Todos' || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && n.cls === 'ok'));
+      && (f.doc === 'Todos' || ((f.doc === 'Sem documentos' || f.doc === 'Sem arquivo anexado') && docSitOk('veiculo', v.placa, f.doc)) || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok'));
   },
   cols:[{ h:'Placa', f:v => plate(v.placa, true) }, { h:'Veículo', f:v => `${esc(v.marca)} ${esc(v.modelo)}<small>${esc(v.tipo)} · ${v.ano} · ${esc(v.cor)} · ${esc(v.comb)}</small>` },
     { h:'Propriedade', f:v => pillPosse(v) + (v.posse === 'Alugado' ? `<small>${esc(v.locadora)} · ${brl(v.locacao)}/mês</small>${(c => c ? `<small class="ctr-s ${c.n.cls}">Contrato até ${fmt(v.locFim)} · ${c.dias < 0 ? 'vencido' : c.dias + ' d'}</small>` : '')(ctrInfo(v))}` : '') }, { h:'Filial', f:v => esc(v.filial) }, { h:'Centro de custo', f:v => esc(v.cc || '—') }, { h:'Condutor atual', f:v => v.condutorId ? esc(condBy(v.condutorId).nome) : '<span style="color:var(--muted)">—</span>' },
@@ -1660,15 +1662,16 @@ const viewVeiculos = () => listView({
 const viewCondutores = () => listView({
   id:'condutores', title:'Condutores', sub:'Cadastro de condutores, CNH e cursos. Selecione uma linha para abrir a ficha.',
   actions:expBtns('condutores') + `<button class="btn" data-act="import-cond">${ico('file')}Importar funcionários</button><button class="btn primary" data-act="novo-condutor">${ico('plus')}Novo condutor</button>`,
-  defaults:{ q:'', status:'Todos', cat:'Todos', cnh:'Todos' },
+  defaults:{ q:'', status:'Todos', cat:'Todos', cnh:'Todos', doc:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por nome, CPF ou matrícula' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Férias', 'Afastado', 'Desligado'] },
     { type:'select', name:'cat', label:'Categoria CNH', options:['Todos', ...CAT_CNH] },
-    { type:'select', name:'cnh', label:'CNH', options:['Todos', 'Vencida', 'Vence em breve', 'Em dia', 'Sem CNH'] }],
+    { type:'select', name:'cnh', label:'CNH', options:['Todos', 'Vencida', 'Vence em breve', 'Em dia', 'Sem CNH'] },
+    { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Sem documentos', 'Sem arquivo anexado'] }],
   rows:() => COND, one:'condutor', many:'condutores',
   match:(c, f, q) => { const d = (f.q || '').replace(/\D/g, ''), tc = temData(c.cnhVenc), n = tc ? nivel(diffDays(c.cnhVenc), 'CNH') : { cls:'neutral' };
     return (!q || norm(c.nome + ' ' + c.matricula).includes(q) || (d.length >= 3 && c.cpf.replace(/\D/g, '').includes(d)))
-      && (f.status === 'Todos' || c.status === f.status) && (f.cat === 'Todos' || c.cnhCat === f.cat)
+      && (f.status === 'Todos' || c.status === f.status) && (f.cat === 'Todos' || c.cnhCat === f.cat) && docSitOk('condutor', c.id, f.doc || 'Todos')
       && (f.cnh === 'Todos' || (f.cnh === 'Sem CNH' && !tc) || (tc && ((f.cnh === 'Vencida' && diffDays(c.cnhVenc) < 0) || (f.cnh === 'Vence em breve' && n.cls !== 'ok' && diffDays(c.cnhVenc) >= 0) || (f.cnh === 'Em dia' && n.cls === 'ok')))); },
   cols:[{ h:'Condutor', f:c => `<div class="who"><span class="avatar">${initials(c.nome)}</span><div>${esc(c.nome)}<small>${esc(c.cargo)}</small></div></div>` },
     { h:'Matrícula', f:c => esc(c.matricula) }, { h:'CPF', a:'num', f:c => esc(c.cpf) }, { h:'Centro de custo', f:c => esc(c.cc || '—') },
@@ -1863,6 +1866,7 @@ function viewRelatorios() {
     ['cost', 'Custo de manutenção por veículo', 'Gasto preventivo e corretivo em um período.', 'wrench'],
     ['chk', 'Checklists com pendências', 'Itens reprovados por veículo e por condutor.', 'check'],
     ['occ', 'Ocorrências por período', 'Histórico de ocorrências da frota.', 'tri'],
+    ['semdoc', 'Cadastros sem documentos', 'Veículos, carretinhas e condutores sem documento ou sem arquivo anexado.', 'file'],
     ['fleet', 'Situação da frota por filial', 'Veículos ativos, em manutenção e em reserva.', 'chart']];
   const custo = VEH.map(v => ({ v, t:MANUT.filter(m => m.placa === v.placa && m.status === 'Concluída').reduce((s, m) => s + m.custo, 0) })).sort((a, b) => b.t - a.t).slice(0, 8);
   const mx = custo[0] ? custo[0].t || 1 : 1;
@@ -2489,12 +2493,12 @@ const viewCarretinhas = () => listView({
   defaults:{ q:'', status:'Todos', tipo:'Todos', posse:'Todos', doc:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou veículo' },
     { type:'select', name:'status', label:'Situação', options:['Todos', ...VEIC_ST] }, { type:'select', name:'tipo', label:'Tipo', options:['Todos', ...CARR_TIPOS] },
-    { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] }, { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos'] }],
+    { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] }, { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos', 'Sem arquivo anexado'] }],
   rows:() => CARR, noun:'', one:'carretinha', many:'carretinhas',
   match:(c, f, q) => { const w = worstDoc('carretinha', c.placa), n = w ? nivel(diffDays(w.venc), w.tipo) : { cls:'ok' };
     return (!q || norm(c.placa + ' ' + c.marca + ' ' + c.modelo + ' ' + vehLabel(c.veiculo) + ' ' + (c.local || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || c.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
       && (f.status === 'Todos' || c.status === f.status) && (f.tipo === 'Todos' || c.tipo === f.tipo) && (f.posse === 'Todos' || c.posse === f.posse)
-      && (f.doc === 'Todos' || (f.doc === 'Sem documentos' && !w) || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && w && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok')); },
+      && (f.doc === 'Todos' || (f.doc === 'Sem documentos' && !w) || (f.doc === 'Sem arquivo anexado' && docSit('carretinha', c.placa) === 'semArq') || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && w && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok')); },
   cols:[{ h:'Placa', f:c => plate(c.placa, true) }, { h:'Carretinha', f:c => `${esc(c.marca)} ${esc(c.modelo)}<small>${esc(c.tipo)} · ${c.ano || '—'} · ${c.eixos || '—'} eixo(s)</small>` },
     { h:'Capacidade', f:c => `${kg(c.capacidade)}<small>Tara ${kg(c.tara)}</small>` }, { h:'Propriedade', f:c => pillPosse(c) + (c.posse === 'Alugado' && c.locadora ? `<small>${esc(c.locadora)}${c.locacao ? ' · ' + brl(c.locacao) + '/mês' : ''}</small>` : '') },
     { h:'Veículo que puxa', f:c => c.veiculo ? esc(vehLabel(c.veiculo)) : '—' }, { h:'Local', f:c => esc(c.local || '—') }, { h:'Documentos', f:c => docPill(worstDoc('carretinha', c.placa)) }, { h:'Situação', f:c => sp(c.status) }],
@@ -2601,6 +2605,11 @@ const RELS = {
     rows:CHECK.filter(k => k.itens.length && (!de || k.data >= de) && (!ate || k.data <= ate)).sort((a, b) => b.data - a.data).map(k => [fmt(k.data), k.placa, condBy(k.condutorId).nome, k.tipo, k.itens.join(', ')]) }) },
   occ:{ t:'Ocorrências por período', per:'data', build:(de, ate) => ({ cols:['Data', 'Placa', 'Condutor', 'Tipo', 'Descrição'],
     rows:OCORR.filter(o => (!de || o.data >= de) && (!ate || o.data <= ate)).sort((a, b) => b.data - a.data).map(o => [fmt(o.data), o.placa, condBy(o.condutorId).nome, o.tipo, o.desc]) }) },
+  semdoc:{ t:'Cadastros sem documentos', per:null, build:() => { const P = { sem:'Nenhum documento cadastrado', semArq:'Documento sem arquivo anexado' }, rows = [];
+    VEH.forEach(v => { const s = docSit('veiculo', v.placa); if (s !== 'ok') rows.push(['Veículo', v.placa, v.marca + ' ' + v.modelo, v.filial || '', v.status || '', P[s]]); });
+    CARR.forEach(c => { const s = docSit('carretinha', c.placa); if (s !== 'ok') rows.push(['Carretinha', c.placa, [c.tipo, c.marca, c.modelo].filter(Boolean).join(' '), c.local || '', c.status || '', P[s]]); });
+    COND.forEach(c => { const s = docSit('condutor', c.id); if (s !== 'ok') rows.push(['Condutor', c.matricula || '', c.nome, c.filial || '', c.status || '', P[s]]); });
+    return { cols:['Tipo', 'Placa / matrícula', 'Descrição', 'Filial', 'Situação', 'Pendência'], rows }; } },
   fleet:{ t:'Situação da frota por filial', per:null, build:() => ({ cols:['Filial', 'Ativos', 'Em manutenção', 'Reserva', 'Inativos', 'Total'],
     rows:FILIAIS.map(f => { const l = VEH.filter(v => v.filial === f), c = s => l.filter(v => v.status === s).length; return [f, c('Ativo'), c('Em manutenção'), c('Reserva'), c('Inativo'), l.length]; }) }) }
 };

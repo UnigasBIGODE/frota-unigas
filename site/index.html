@@ -917,7 +917,7 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .dt-btn{position:absolute;right:6px;top:50%;translate:0 -50%;width:32px;height:32px;border:0;background:transparent;color:var(--muted);border-radius:10px;cursor:pointer;display:grid;place-items:center}.dt-btn:hover{background:var(--accent-soft);color:var(--accent)}
 .dt-native{position:absolute;right:6px;top:0;width:1px;height:100%;opacity:0;pointer-events:none}
 .itens{display:flex;flex-direction:column;gap:6px}.itens>span{font-size:13px;font-weight:600;color:var(--ink-2)}.itens>span small{font-weight:400;color:var(--muted)}
-.it-row input.plain{height:42px;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.it-row input.plain:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.it-row .btn{height:42px}.it-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 38px;gap:8px}.it-row .btn{padding:0;min-width:0;justify-content:center}
+.it-row input.plain{height:42px;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.it-row input.plain:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.it-row .btn{height:42px}.it-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 120px 100px 38px;gap:8px;align-items:center}.it-head{margin-bottom:-2px}.it-head small{font-size:12px;color:var(--muted)}.it-sub{text-align:right;font-size:13px;color:var(--ink-2)}@media(max-width:640px){.it-row{grid-template-columns:minmax(0,1fr) 54px 92px 38px}.it-sub,.it-head small:nth-child(4){display:none}}.it-row .btn{padding:0;min-width:0;justify-content:center}
 .it-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.it-foot b{font-size:15px}
 .search .inp input,.search .inp input:focus,.search .inp input:focus-visible{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important}
 </style>
@@ -1859,7 +1859,7 @@ const viewAlertas = () => listView({
   go:null
 });
 
-const manAcao = (m, semNota) => `${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
+const manAcao = (m, semNota) => `${m.orcId ? arqBtn(m.orcId, m.orc, 'Orçamento') + ' ' : ''}${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
 function viewRelatorios() {
   const cartoes = [['alerts', 'Vencimentos de documentos', 'Lista de documentos, CNHs e cursos por data de vencimento.', 'file'],
     ['fines', 'Multas por condutor', 'Infrações, pontos e valores agrupados por condutor.', 'fine'],
@@ -1945,7 +1945,7 @@ function viewFichaVeiculo(placa) {
   const prxMan = mn.find(m => m.status === 'Agendada' || m.status === 'Atrasada' || m.status === 'Em andamento');
   const nm = ['Resumo', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Manutenções', 'Ocorrências', 'Anexos'];
   const counts = { Uso:USO.filter(u => u.placa === placa).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Manutenções:mn.length, Ocorrências:oc.length };
-  const anexos = [...docs.filter(d => !d.semArquivo).map(d => ({ n:d.arquivo, id:d.arqId, o:d.tipo, d:d.emissao || d.venc })), ...mn.filter(m => m.nf).map(m => ({ n:m.nf, id:m.nfId, o:'Nota fiscal · ' + m.desc, d:m.data })),
+  const anexos = [...docs.filter(d => !d.semArquivo).map(d => ({ n:d.arquivo, id:d.arqId, o:d.tipo, d:d.emissao || d.venc })), ...mn.filter(m => m.nf).map(m => ({ n:m.nf, id:m.nfId, o:'Nota fiscal · ' + m.desc, d:m.data })), ...mn.filter(m => m.orcId).map(m => ({ n:m.orc, id:m.orcId, o:'Orçamento · ' + m.desc, d:m.prevista || m.data })),
     ...mu.map(m => ({ n:m.arqId && ARQ[m.arqId] ? ARQ[m.arqId].name : `${m.id}_notificacao.pdf`, id:m.arqId, o:'Multa · ' + m.infracao, d:m.data })),
     ...mu.filter(m => m.compId || m.status === 'Paga').map(m => ({ n:m.compId && ARQ[m.compId] ? ARQ[m.compId].name : `${m.id}_comprovante.pdf`, id:m.compId, o:'Comprovante de pagamento · ' + m.id, d:m.pagoEm || m.data })),
     ...ck.flatMap(c => (c.anexos || []).map(a => ({ n:ARQ[a] ? ARQ[a].name : 'foto', id:a, o:'Checklist · ' + fmt(c.data), d:c.data }))),
@@ -2369,10 +2369,18 @@ function manToggle() { const s = $('#f-mst'); if (s) $('#f-conc').hidden = s.val
 
 /* ----- itens do orçamento (valor por item; o total é a soma) ----- */
 const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
-const itemLinha = it => `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="v" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${it.valor ? String(arred(it.valor).toFixed(2)).replace('.', ',') : ''}"><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`;
-const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(valor de cada item; o total é a soma)</small></span><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Total: <span class="it-total">R$ 0,00</span></b></div></div>`;
-function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-row [data-it=v]').forEach(i => { const v = numBR(i.value); if (isFinite(v) && v > 0) t += v; }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); return t; }
-function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-row')) { const d = r.querySelector('[data-it=d]').value.trim(), vs = r.querySelector('[data-it=v]').value.trim(); if (!d && !vs) continue; const v = vs ? numBR(vs) : 0; if (!isFinite(v) || v < 0) return { erro:'Valor inválido no item “' + (d || 'sem nome') + '”.' }; itens.push({ desc:d || 'Item', valor:arred(v) }); } return { itens, total:arred(itens.reduce((t, x) => t + x.valor, 0)) }; }
+const vBR = n => n ? String(arred(n).toFixed(2)).replace('.', ',') : '';
+const itemLinha = it => { const q = it.qtd || 1, u = it.unit != null ? it.unit : (it.valor ? it.valor / q : 0);
+  return `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" aria-label="Item" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="q" inputmode="decimal" aria-label="Quantidade" placeholder="1" autocomplete="off" value="${it.desc || it.valor ? String(q).replace('.', ',') : ''}"><input class="plain num" data-it="v" inputmode="decimal" aria-label="Valor unitário" placeholder="0,00" autocomplete="off" value="${vBR(u)}"><span class="it-sub num">${brl(arred(q * u))}</span><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`; };
+const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(quantidade × valor unitário; o total é a soma)</small></span><div class="it-row it-head"><small>Item</small><small>Qtd.</small><small>Valor unit. (R$)</small><small>Subtotal</small><span></span></div><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Total: <span class="it-total">R$ 0,00</span></b></div></div>`;
+const itQtd = r => { const s = r.querySelector('[data-it=q]').value.trim(); return s ? numBR(s) : 1; };
+function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-list .it-row').forEach(r => { const q = itQtd(r), v = numBR(r.querySelector('[data-it=v]').value), st = isFinite(q) && q > 0 && isFinite(v) && v > 0 ? arred(q * v) : 0; t += st; const el = r.querySelector('.it-sub'); if (el) el.textContent = brl(st); }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); return t; }
+function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-list .it-row')) { const d = r.querySelector('[data-it=d]').value.trim(), vs = r.querySelector('[data-it=v]').value.trim(), qs = r.querySelector('[data-it=q]').value.trim(); if (!d && !vs && !qs) continue;
+    const v = vs ? numBR(vs) : 0, q = qs ? numBR(qs) : 1, nm = d || 'sem nome';
+    if (!isFinite(q) || q <= 0) return { erro:'Quantidade inválida no item “' + nm + '”.' }; if (!isFinite(v) || v < 0) return { erro:'Valor inválido no item “' + nm + '”.' };
+    itens.push({ desc:d || 'Item', qtd:q, unit:arred(v), valor:arred(q * v) }); } return { itens, total:arred(itens.reduce((t, x) => t + x.valor, 0)) }; }
+const orcCampo = m => `<label class="field full">Orçamento (PDF ou foto)${m && m.orcId ? ` <small>atual: ${esc(m.orc)} · enviar outro substitui</small>` : ''}<input class="plain" name="orc" type="file" accept=".pdf,image/*"></label>`;
+const orcGuardar = (f, m) => { const a = registrarArquivos(filesOf(f, 'orc'), { placa:m.placa, cat:'Manutenções' }); if (a[0]) { m.orc = ARQ[a[0]].name; m.orcId = a[0]; } };
 const itensDe = m => m.itens && m.itens.length ? m.itens : (m.custo ? [{ desc:'Valor do orçamento', valor:m.custo }] : []);
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.it) itensSoma(e.target.closest('.itens')); });
 function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'Atrasada' ? 'Agendada' : (m.status || 'Agendada');
@@ -2384,7 +2392,7 @@ function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'At
     <label class="field">Oficina<span class="combo"><input class="plain" name="oficina" data-combo="of" autocomplete="off" role="combobox" aria-expanded="false" value="${esc(m.oficina || '')}"><div class="combo-list" hidden></div></span></label>
     <label class="field">Km ${ed ? '' : 'previsto'}<input class="plain" name="km" inputmode="numeric" value="${ed ? (m.km || 0) : vehBy(p).km}"></label>
     <label class="field">Situação<select name="status">${optL(MAN_ST, st)}</select></label>
-    ${itensCampo(itensDe(m))}</div>`; }
+    ${itensCampo(itensDe(m))}${orcCampo(m.id ? m : null)}</div>`; }
 function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
   openModal(`<h2>Editar manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)} · ${esc(m.desc)}</p><form data-form="man-edit" data-id="${m.id}" novalidate>${manCampos(m)}${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="man-rm" data-id="${m.id}">Excluir</button>`)}</form>`, true);
   itensSoma($('#modal-root .itens')); }
@@ -2730,7 +2738,7 @@ function salvarExtra(f, d) {
     if (it.erro) { err.textContent = it.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status, custo = it.total;
-    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null });
+    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null }); orcGuardar(f, MANUT[0]);
     if (st === 'Concluída') subirKm(d.placa, km);
     const v = vehBy(d.placa); if (st === 'Em andamento' && v.status === 'Ativo') v.status = 'Em manutenção';
     closeModal(); toast(`Manutenção registrada (${st.toLowerCase()}).`); render(); return true;
@@ -2744,7 +2752,7 @@ function salvarExtra(f, d) {
     if (it.erro) { err.textContent = it.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
-    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st });
+    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st }); orcGuardar(f, m);
     if (st === 'Concluída') subirKm(m.placa, km);
     [velha, m.placa].forEach(p => { const v = vehBy(p); if (!v) return; const and = MANUT.some(x => x.placa === p && x.status === 'Em andamento');
       if (and && v.status === 'Ativo') v.status = 'Em manutenção'; else if (!and && v.status === 'Em manutenção') v.status = 'Ativo'; });

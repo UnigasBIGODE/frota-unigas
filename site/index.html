@@ -920,6 +920,7 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .it-row input.plain{height:42px;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.it-row input.plain:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.it-row .btn{height:42px}.it-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 120px 100px 38px;gap:8px;align-items:center}.it-head{margin-bottom:-2px}.it-head small{font-size:12px;color:var(--muted)}.it-sub{text-align:right;font-size:13px;color:var(--ink-2)}@media(max-width:640px){.it-row{grid-template-columns:minmax(0,1fr) 54px 92px 38px}.it-sub,.it-head small:nth-child(4){display:none}}.it-row .btn{padding:0;min-width:0;justify-content:center}
 .it-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.it-foot b{font-size:15px}
 .search .inp input,.search .inp input:focus,.search .inp input:focus-visible{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important}
+.obs-list{display:flex;flex-direction:column;gap:10px}.obs-item{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2)}.obs-meta{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.obs-meta b{color:var(--ink)}.obs-meta .btn{margin-left:auto}.obs-item p{margin:6px 0 0;line-height:1.5}.obs-mini{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
 </style>
 </head>
 <body>
@@ -1817,7 +1818,7 @@ const viewManutencoes = () => listView({
   rows:() => [...MANUT].sort((a, b) => (b.prevista || b.data) - (a.prevista || a.data)), one:'manutenção', many:'manutenções',
   match:(m, f, q) => (!q || norm(m.placa + ' ' + m.desc + ' ' + m.oficina).includes(q)) && (f.tipo === 'Todos' || m.tipo === f.tipo)
     && (f.status === 'Todos' || (f.status === 'Pendentes' ? m.status !== 'Concluída' : m.status === f.status)),
-  cols:[{ h:'Veículo', f:m => vLink(m.placa) }, { h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>` }, { h:'Tipo', f:m => m.tipo },
+  cols:[{ h:'Veículo', f:m => vLink(m.placa) }, { h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>${m.obs ? `<small class="obs-mini" title="${esc(m.obs)}">Obs.: ${esc(m.obs)}</small>` : ''}` }, { h:'Tipo', f:m => m.tipo },
     { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) },
     { h:'Custo', a:'r num', f:m => brl(m.custo) + (m.itens && m.itens.length > 1 ? `<small>${m.itens.length} itens</small>` : '') }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m) }],
   go:m => '#veiculo-' + m.placa
@@ -1943,8 +1944,8 @@ function viewFichaVeiculo(placa) {
     oc = OCORR.filter(o => o.placa === placa).sort((a, b) => b.data - a.data);
   const venc = docs.filter(d => diffDays(d.venc) < 0).length, prox = docs.filter(d => { const x = diffDays(d.venc); return x >= 0 && nivel(x, d.tipo).cls !== 'ok'; }).length;
   const prxMan = mn.find(m => m.status === 'Agendada' || m.status === 'Atrasada' || m.status === 'Em andamento');
-  const nm = ['Resumo', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Manutenções', 'Ocorrências', 'Anexos'];
-  const counts = { Uso:USO.filter(u => u.placa === placa).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Manutenções:mn.length, Ocorrências:oc.length };
+  const nm = ['Resumo', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Manutenções', 'Ocorrências', 'Observações', 'Anexos'];
+  const counts = { Observações:(v.obsLog || []).length, Uso:USO.filter(u => u.placa === placa).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Manutenções:mn.length, Ocorrências:oc.length };
   const anexos = [...docs.filter(d => !d.semArquivo).map(d => ({ n:d.arquivo, id:d.arqId, o:d.tipo, d:d.emissao || d.venc })), ...mn.filter(m => m.nf).map(m => ({ n:m.nf, id:m.nfId, o:'Nota fiscal · ' + m.desc, d:m.data })), ...mn.filter(m => m.orcId).map(m => ({ n:m.orc, id:m.orcId, o:'Orçamento · ' + m.desc, d:m.prevista || m.data })),
     ...mu.map(m => ({ n:m.arqId && ARQ[m.arqId] ? ARQ[m.arqId].name : `${m.id}_notificacao.pdf`, id:m.arqId, o:'Multa · ' + m.infracao, d:m.data })),
     ...mu.filter(m => m.compId || m.status === 'Paga').map(m => ({ n:m.compId && ARQ[m.compId] ? ARQ[m.compId].name : `${m.id}_comprovante.pdf`, id:m.compId, o:'Comprovante de pagamento · ' + m.id, d:m.pagoEm || m.data })),
@@ -1965,9 +1966,10 @@ function viewFichaVeiculo(placa) {
   else if (TAB.cur === 'Multas') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de multas</h2><button class="btn primary" data-act="multa-novo" data-placa="${v.placa}">${ico('plus')}Registrar multa</button></div>${table(multaCols(false, true), mu, null, 'Nenhuma multa registrada para este veículo.')}</div>`;
   else if (TAB.cur === 'Checklists') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de checklists</h2><button class="btn primary" data-act="ck-novo" data-placa="${v.placa}">${ico('plus')}Novo checklist</button></div>${table(ckCols(false, true), ck, null, 'Nenhum checklist realizado.')}</div>`;
   else if (TAB.cur === 'Uso') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de uso</h2>${usoAtual(v.placa) ? '' : `<button class="btn primary" data-act="uso-saida" data-placa="${v.placa}">${ico('plus')}Registrar saída</button>`}</div>${table(usoCols(false, true), USO.filter(u => u.placa === placa), null, 'Nenhuma saída registrada para este veículo.')}</div>`;
-  else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções preventivas e corretivas</h2><button class="btn primary" data-act="man-novo" data-placa="${v.placa}">${ico('plus')}Nova manutenção</button></div>${table([{ h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>` }, { h:'Tipo', f:m => m.tipo },
+  else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções preventivas e corretivas</h2><button class="btn primary" data-act="man-novo" data-placa="${v.placa}">${ico('plus')}Nova manutenção</button></div>${table([{ h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>${m.obs ? `<small class="obs-mini" title="${esc(m.obs)}">Obs.: ${esc(m.obs)}</small>` : ''}` }, { h:'Tipo', f:m => m.tipo },
       { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) }, { h:'Custo', a:'r num', f:m => brl(m.custo) },
       { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m, true) }], mn)}</div>`;
+  else if (TAB.cur === 'Observações') body = obsTab('VEH', v.placa, v);
   else if (TAB.cur === 'Ocorrências') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de ocorrências</h2><button class="btn primary" data-act="oc-novo" data-placa="${v.placa}">${ico('plus')}Registrar ocorrência</button></div>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) }, { h:'Condutor', f:o => cLink(o.condutorId) }, { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }, { h:'', f:o => `<button class="btn sm" data-act="reg-rm" data-t="OCORR" data-id="${o.id}">Excluir</button>` }], oc, null, 'Nenhuma ocorrência registrada.')}</div>`;
   else body = `<div class="card"><h2>Anexos</h2><p class="sub">Documentos, notas fiscais e comprovantes deste veículo</p><div class="list">${anexos.map(a => `<div class="row"><span class="file-ico">${ico('file')}</span><div class="grow"><span class="t">${esc(a.n)}</span><small>${esc(a.o)} · ${fmt(a.d)}</small></div>${arqBtn(a.id, a.n)}</div>`).join('')}</div></div>`;
 
@@ -1997,8 +1999,8 @@ function viewFichaCondutor(id) {
   const cnhV = cnh && temData(cnh.venc) ? cnh.venc : (temData(c.cnhVenc) ? c.cnhVenc : null), nc = cnhV ? nivel(diffDays(cnhV), 'CNH') : { cls:'neutral', label:'Sem CNH cadastrada', short:'Sem CNH' };
   const oc = OCORR.filter(o => o.condutorId === id).sort((a, b) => b.data - a.data);
   const usados = [...new Set([...veic.map(v => v.placa), ...mu.map(m => m.placa), ...ck.map(k => k.placa), ...oc.map(o => o.placa)])];
-  const nm = ['Dados', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Ocorrências', 'Veículos'];
-  const counts = { Uso:USO.filter(u => u.condutorId === id).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Ocorrências:oc.length, Veículos:usados.length };
+  const nm = ['Dados', 'Documentos', 'Multas', 'Checklists', 'Uso', 'Ocorrências', 'Observações', 'Veículos'];
+  const counts = { Observações:(c.obsLog || []).length, Uso:USO.filter(u => u.condutorId === id).length, Documentos:docs.length, Multas:mu.length, Checklists:ck.length, Ocorrências:oc.length, Veículos:usados.length };
   let body = '';
   if (TAB.cur === 'Dados') body = `<div class="two"><div class="card"><h2>Dados pessoais</h2><dl class="kv"><dt>Nome</dt><dd>${esc(c.nome)}</dd><dt>CPF</dt><dd class="num">${c.cpf}</dd><dt>Telefone</dt><dd class="num">${c.tel}</dd><dt>E-mail</dt><dd>${esc(c.email)}</dd></dl></div>
     <div class="card"><h2>Dados profissionais</h2><dl class="kv"><dt>Matrícula</dt><dd>${c.matricula}</dd><dt>Cargo</dt><dd>${esc(c.cargo)}</dd>${c.cidade ? `<dt>Cidade</dt><dd>${esc(c.cidade)}</dd>` : `<dt>Filial</dt><dd>${esc(c.filial || '—')}</dd>`}<dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd><dt>Admissão</dt><dd>${fmt(c.admissao)}</dd>
@@ -2017,6 +2019,7 @@ function viewFichaCondutor(id) {
   else if (TAB.cur === 'Uso') body = `<div class="card"><h2 style="margin-bottom:12px">Veículos retirados pelo condutor</h2>${table(usoCols(true, false), USO.filter(u => u.condutorId === id), null, 'Nenhuma retirada registrada para este condutor.')}</div>`;
   else if (TAB.cur === 'Ocorrências') body = `<div class="card"><h2 style="margin-bottom:12px">Ocorrências do condutor</h2>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Veículo', f:o => vLink(o.placa) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) },
       { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }], oc, null, 'Nenhuma ocorrência registrada para este condutor.')}</div>`;
+  else if (TAB.cur === 'Observações') body = obsTab('COND', c.id, c);
   else if (TAB.cur === 'Veículos') body = `<div class="card"><h2>Veículos utilizados</h2><p class="sub">Veículo atual e veículos em que há checklist, multa ou ocorrência do condutor</p>${table([
       { h:'Veículo', f:p => `${vLink(p)}<small>${esc(vehBy(p).marca)} ${esc(vehBy(p).modelo)}</small>` }, { h:'Vínculo', f:p => veic.some(v => v.placa === p) ? pill('ok', 'Atual') : pill('neutral', 'Histórico') },
       { h:'Checklists', a:'r num', f:p => ck.filter(k => k.placa === p).length }, { h:'Multas', a:'r num', f:p => mu.filter(m => m.placa === p).length }, { h:'Ocorrências', a:'r num', f:p => oc.filter(o => o.placa === p).length },
@@ -2383,6 +2386,13 @@ const orcCampo = m => `<label class="field full">Orçamento (PDF ou foto)${m && 
 const orcGuardar = (f, m) => { const a = registrarArquivos(filesOf(f, 'orc'), { placa:m.placa, cat:'Manutenções' }); if (a[0]) { m.orc = ARQ[a[0]].name; m.orcId = a[0]; } };
 const itensDe = m => m.itens && m.itens.length ? m.itens : (m.custo ? [{ desc:'Valor do orçamento', valor:m.custo }] : []);
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.it) itensSoma(e.target.closest('.itens')); });
+/* ----- observações (diário de movimentações de veículos e condutores) ----- */
+const OBS_T = { VEH:{ ach:p => vehBy(p) }, COND:{ ach:id => condBy(id) } };
+const fmtDH = d => d instanceof Date && !isNaN(d) ? d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) : '—';
+function obsTab(t, ref, r) { const L = [...(r.obsLog || [])].sort((a, b) => b.data - a.data);
+  return `<div class="card"><div class="pagehead" style="margin-bottom:12px"><div><h2>Observações</h2><p class="sub" style="margin:2px 0 0">Movimentações e comentários do dia a dia, com data e quem registrou.</p></div><button class="btn primary" data-act="obs-novo" data-t="${t}" data-ref="${esc(ref)}">${ico('plus')}Nova observação</button></div>
+    ${L.length ? `<div class="obs-list">${L.map(o => `<div class="obs-item"><div class="obs-meta"><b>${fmtDH(o.data)}</b><span>${esc(o.autor || '')}</span><button class="btn sm" data-act="obs-rm" data-t="${t}" data-ref="${esc(ref)}" data-id="${o.id}">Excluir</button></div><p>${esc(o.texto).replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<div class="empty">Nenhuma observação registrada.</div>'}</div>`; }
+function modalObs(t, ref) { openModal(`<h2>Nova observação</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${t === 'VEH' ? esc(ref) : esc((condBy(ref) || {}).nome || '')}</p><form data-form="obs-${t}" data-ref="${esc(ref)}" novalidate><div class="form-grid"><label class="field full">Observação<textarea class="plain" name="texto" rows="4" placeholder="Ex.: veículo emprestado para a filial Campinas até sexta"></textarea></label></div>${acoesForm('Salvar observação')}</form>`); }
 function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'Atrasada' ? 'Agendada' : (m.status || 'Agendada');
   return `<div class="form-grid">
     <label class="field">Veículo<select name="placa">${optV(m.placa || p)}</select></label>
@@ -2392,7 +2402,7 @@ function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'At
     <label class="field">Oficina<span class="combo"><input class="plain" name="oficina" data-combo="of" autocomplete="off" role="combobox" aria-expanded="false" value="${esc(m.oficina || '')}"><div class="combo-list" hidden></div></span></label>
     <label class="field">Km ${ed ? '' : 'previsto'}<input class="plain" name="km" inputmode="numeric" value="${ed ? (m.km || 0) : vehBy(p).km}"></label>
     <label class="field">Situação<select name="status">${optL(MAN_ST, st)}</select></label>
-    ${itensCampo(itensDe(m))}${orcCampo(m.id ? m : null)}</div>`; }
+    ${itensCampo(itensDe(m))}${orcCampo(m.id ? m : null)}<label class="field full">Observação<textarea class="plain" name="obs" rows="2" placeholder="Comentários sobre o orçamento: prazo, garantia, negociação…">${esc(m.obs || '')}</textarea></label></div>`; }
 function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
   openModal(`<h2>Editar manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)} · ${esc(m.desc)}</p><form data-form="man-edit" data-id="${m.id}" novalidate>${manCampos(m)}${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="man-rm" data-id="${m.id}">Excluir</button>`)}</form>`, true);
   itensSoma($('#modal-root .itens')); }
@@ -2644,6 +2654,10 @@ function copiarRel() {
 function salvarExtra(f, d) {
   const err = $('#f-err'), fm = f.dataset.form, hoje = new Date(TODAY);
   if (/^carr/.test(fm) && carrSubmit(f, d, err)) return true;
+  if (/^obs-/.test(fm)) { const t = fm.slice(4), r = OBS_T[t] && OBS_T[t].ach(f.dataset.ref), tx = (d.texto || '').trim(); if (!r) return true;
+    if (!tx) { err.textContent = 'Escreva a observação.'; return true; }
+    (r.obsLog = r.obsLog || []).push({ id:'o' + Date.now().toString(36) + Math.floor(Math.random() * 999), data:new Date(), autor:AUTH.usuario ? AUTH.usuario.nome : 'Usuário', texto:tx.slice(0, 2000) });
+    closeModal(); toast('Observação registrada.'); render(); return true; }
   if (fm === 'checklist') {
     const km = numBR(d.km), data = d.data ? paraDia(d.data) : null;
     if (!d.placa || !d.condutorId) { err.textContent = 'Escolha o veículo e o condutor.'; return true; }
@@ -2738,7 +2752,7 @@ function salvarExtra(f, d) {
     if (it.erro) { err.textContent = it.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status, custo = it.total;
-    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null }); orcGuardar(f, MANUT[0]);
+    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null, obs:(d.obs || '').trim() }); orcGuardar(f, MANUT[0]);
     if (st === 'Concluída') subirKm(d.placa, km);
     const v = vehBy(d.placa); if (st === 'Em andamento' && v.status === 'Ativo') v.status = 'Em manutenção';
     closeModal(); toast(`Manutenção registrada (${st.toLowerCase()}).`); render(); return true;
@@ -2752,7 +2766,7 @@ function salvarExtra(f, d) {
     if (it.erro) { err.textContent = it.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
-    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st }); orcGuardar(f, m);
+    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st, obs:(d.obs || '').trim() }); orcGuardar(f, m);
     if (st === 'Concluída') subirKm(m.placa, km);
     [velha, m.placa].forEach(p => { const v = vehBy(p); if (!v) return; const and = MANUT.some(x => x.placa === p && x.status === 'Em andamento');
       if (and && v.status === 'Ativo') v.status = 'Em manutenção'; else if (!and && v.status === 'Em manutenção') v.status = 'Ativo'; });
@@ -3147,6 +3161,10 @@ document.addEventListener('click', e => {
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
     else if (k === 'man-rm') modalExcluirMan(a.dataset.id);
+    else if ((k === 'obs-novo' || k === 'obs-rm' || k === 'obs-rm-ok') && AUTH.usuario && !podeEscrever(a.dataset.t)) toast('O seu perfil não permite alterar observações.');
+    else if (k === 'obs-novo') modalObs(a.dataset.t, a.dataset.ref);
+    else if (k === 'obs-rm') openModal(`<h2>Excluir observação?</h2><p>A observação será apagada. Esta ação não pode ser desfeita.</p><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="obs-rm-ok" data-t="${a.dataset.t}" data-ref="${esc(a.dataset.ref)}" data-id="${a.dataset.id}">Excluir</button></div>`);
+    else if (k === 'obs-rm-ok') { const r = OBS_T[a.dataset.t] && OBS_T[a.dataset.t].ach(a.dataset.ref); if (r && r.obsLog) { r.obsLog = r.obsLog.filter(o => o.id !== a.dataset.id); closeModal(); toast('Observação excluída.'); render(); } }
     else if ((k === 'reg-rm' || k === 'reg-rm-ok') && AUTH.usuario && !podeEscrever(a.dataset.t)) toast('O seu perfil não permite excluir este registro.');
     else if (k === 'reg-rm') { const T = { MULTAS:[MULTAS, 'multa'], CHECK:[CHECK, 'checklist'], OCORR:[OCORR, 'ocorrência'] }[a.dataset.t], r = T && T[0].find(x => String(x.id) === a.dataset.id); if (r) openModal(`<h2>Excluir ${T[1]}?</h2><p><b>${esc(r.placa || '')}</b></p><div class="aviso">O registro será apagado do sistema. Esta ação não pode ser desfeita.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="reg-rm-ok" data-t="${a.dataset.t}" data-id="${esc(a.dataset.id)}">Excluir</button></div>`); }
     else if (k === 'reg-rm-ok') { const L = { MULTAS, CHECK, OCORR }[a.dataset.t], i = L ? L.findIndex(x => String(x.id) === a.dataset.id) : -1; if (i >= 0) { L.splice(i, 1); closeModal(); toast('Registro excluído.'); render(); } }
@@ -3469,7 +3487,7 @@ const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador
 const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
 const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
 const ACT_TAB = { 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
-const FORM_TAB = { 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
+const FORM_TAB = { 'obs-VEH':'VEH', 'obs-COND':'COND', 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
 const sessGet = () => { try { return sessionStorage.getItem('ug-sessao') || localStorage.getItem('ug-sessao') || ''; } catch (_) { return ''; } };

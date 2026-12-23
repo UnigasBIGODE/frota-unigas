@@ -921,6 +921,10 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .it-foot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}.it-foot b{font-size:15px}
 .search .inp input,.search .inp input:focus,.search .inp input:focus-visible{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important}
 .obs-list{display:flex;flex-direction:column;gap:10px}.obs-item{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2)}.obs-meta{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.obs-meta b{color:var(--ink)}.obs-meta .btn{margin-left:auto}.obs-item p{margin:6px 0 0;line-height:1.5}.obs-mini{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.btn-olho{padding:5px 9px;color:var(--accent)}.btn-olho .i{margin:0}
+.ver-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 16px}.ver-kv dt{font-size:12px;color:var(--muted)}.ver-kv dd{margin:3px 0 0;font-weight:600}
+.ver-tb{border:1px solid var(--line);border-radius:14px;overflow:auto}.ver-tb table{width:100%;border-collapse:collapse}.ver-tb th,.ver-tb td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line)}.ver-tb .r{text-align:right;white-space:nowrap}.ver-tb tfoot td{font-weight:700;border-bottom:0}
+.ver-obs{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--surface-2)}.ver-obs p{margin:4px 0 0;line-height:1.5}
 </style>
 </head>
 <body>
@@ -1860,7 +1864,7 @@ const viewAlertas = () => listView({
   go:null
 });
 
-const manAcao = (m, semNota) => `${m.orcId ? arqBtn(m.orcId, m.orc, 'Orçamento') + ' ' : ''}${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
+const manAcao = (m, semNota) => `<button class="btn sm btn-olho" data-act="man-ver" data-id="${m.id}" aria-label="Visualizar orçamento" title="Visualizar orçamento">${ico('eye')}</button> ${m.orcId ? arqBtn(m.orcId, m.orc, 'Orçamento') + ' ' : ''}${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
 function viewRelatorios() {
   const cartoes = [['alerts', 'Vencimentos de documentos', 'Lista de documentos, CNHs e cursos por data de vencimento.', 'file'],
     ['fines', 'Multas por condutor', 'Infrações, pontos e valores agrupados por condutor.', 'fine'],
@@ -1980,7 +1984,7 @@ function viewFichaVeiculo(placa) {
     <div><dt>Propriedade</dt><dd>${esc(posseTxt(v))}</dd></div><div><dt>Quilometragem</dt><dd class="num">${num(v.km)} km</dd></div><div><dt>Condutor atual</dt><dd>${v.condutorId ? cLink(v.condutorId) : '—'}</dd></div></dl></section>
   ${saudeCard(v.placa)}
   <section class="chips">
-    <div class="chip"><span>Documentos</span><strong style="color:${!docs.length ? 'var(--warn-fg)' : venc ? 'var(--crit-fg)' : prox ? 'var(--warn-fg)' : 'var(--ok-fg)'}">${!docs.length ? 'Sem documentos' : venc ? venc + ' vencido' + (venc > 1 ? 's' : '') : prox ? prox + ' a vencer' : 'Em dia'}</strong><small>${docs.length ? docs.length + ' documentos cadastrados' : 'cadastre CRLV e seguro'}</small></div>
+    <div class="chip"><span>Documentos</span><strong style="color:${!docs.length ? 'var(--warn-fg)' : venc ? 'var(--crit-fg)' : prox ? 'var(--warn-fg)' : 'var(--ok-fg)'}">${!docs.length ? 'Sem documentos' : venc ? venc + ' vencido' + (venc > 1 ? 's' : '') : prox ? prox + ' a vencer' : 'Em dia'}</strong><small>${docs.length ? docs.length + (docs.length === 1 ? ' documento cadastrado' : ' documentos cadastrados') : 'cadastre CRLV e seguro'}</small></div>
     <div class="chip"><span>Multas pendentes</span><strong>${mu.filter(m => m.status === 'Pendente').length}</strong><small>${mu.length} no histórico</small></div>
     <div class="chip"><span>Último checklist</span><strong style="font-size:22px">${ck[0] ? fmt(ck[0].data) : '—'}</strong><small>${ck[0] ? ck[0].resultado : 'sem registros'}</small></div>
     <div class="chip"><span>Próxima manutenção</span><strong style="font-size:22px">${prxMan ? fmt(prxMan.prevista || prxMan.data) : '—'}</strong><small>${prxMan ? esc(prxMan.desc) : 'nenhuma programada'}</small></div>${v.posse === 'Alugado' ? `<div class="chip"><span>Locação mensal</span><strong style="font-size:22px">${brl(v.locacao)}</strong><small>${esc(v.locadora)}</small></div>${(c => c ? `<div class="chip"><span>Fim do contrato</span><strong style="font-size:22px">${fmt(v.locFim)}</strong><small>${esc(c.n.label)}</small>${c.pct === null ? '' : barra(c.pct, c.n.cls === 'ok' ? 'accent' : c.n.cls)}</div>` : '')(ctrInfo(v))}` : ''}</section>
@@ -2406,6 +2410,14 @@ function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'At
 function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
   openModal(`<h2>Editar manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)} · ${esc(m.desc)}</p><form data-form="man-edit" data-id="${m.id}" novalidate>${manCampos(m)}${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="man-rm" data-id="${m.id}">Excluir</button>`)}</form>`, true);
   itensSoma($('#modal-root .itens')); }
+/* visualização somente leitura: nenhum campo editável */
+function modalVerMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return; const its = itensDe(m), v = vehBy(m.placa);
+  const kv = (r, x) => `<div><dt>${r}</dt><dd>${x}</dd></div>`, qt = i => i.qtd || 1, un = i => i.unit != null ? i.unit : (i.valor || 0) / qt(i);
+  openModal(`<h2>${esc(m.desc)}</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)}${v ? ' · ' + esc([v.marca, v.modelo].filter(Boolean).join(' ')) : ''}</p>
+    <dl class="ver-kv">${kv('Oficina', esc(m.oficina || '—'))}${kv('Tipo', esc(m.tipo || '—'))}${kv(m.status === 'Concluída' ? 'Data realizada' : 'Data prevista', fmt(m.status === 'Concluída' ? m.data : m.prevista || m.data))}${kv('Km', num(m.km || 0))}${kv('Situação', sp(m.status))}</dl>
+    <div class="ver-tb"><table><thead><tr><th>Item</th><th class="r">Qtd.</th><th class="r">Valor unit.</th><th class="r">Subtotal</th></tr></thead><tbody>${its.length ? its.map(i => `<tr><td>${esc(i.desc)}</td><td class="r num">${String(qt(i)).replace('.', ',')}</td><td class="r num">${brl(un(i))}</td><td class="r num">${brl(i.valor || 0)}</td></tr>`).join('') : '<tr><td colspan="4">Nenhum item lançado.</td></tr>'}</tbody><tfoot><tr><td colspan="3">Total</td><td class="r num">${brl(m.custo)}</td></tr></tfoot></table></div>
+    ${m.obs ? `<div class="ver-obs"><b>Observação</b><p>${esc(m.obs).replace(/\n/g, '<br>')}</p></div>` : ''}
+    <div class="modal-actions">${m.orcId ? arqBtn(m.orcId, m.orc, 'Abrir arquivo do orçamento') : ''}${m.nf ? arqBtn(m.nfId, m.nf, 'Abrir nota fiscal') : ''}<button type="button" class="btn primary" data-act="close-modal">Fechar</button></div>`, true); }
 function modalExcluirMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
   openModal(`<h2>Excluir manutenção?</h2><p><b>${esc(m.placa)}</b> · ${esc(m.desc)}<br><small>${esc(m.oficina || '')} · ${brl(m.custo)}</small></p><div class="aviso">O registro e os valores dos itens serão apagados do sistema e deixam de contar nos custos. Esta ação não pode ser desfeita.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="man-rm-ok" data-id="${m.id}">Excluir</button></div>`); }
 
@@ -3159,6 +3171,7 @@ document.addEventListener('click', e => {
     else if (k === 'multa-novo') modalMulta(a.dataset.placa);
     else if (k === 'man-novo') modalManutencao(a.dataset.placa);
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
+    else if (k === 'man-ver') modalVerMan(a.dataset.id);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
     else if (k === 'man-rm') modalExcluirMan(a.dataset.id);
     else if ((k === 'obs-novo' || k === 'obs-rm' || k === 'obs-rm-ok') && AUTH.usuario && !podeEscrever(a.dataset.t)) toast('O seu perfil não permite alterar observações.');

@@ -925,6 +925,12 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .ver-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 16px}.ver-kv dt{font-size:12px;color:var(--muted)}.ver-kv dd{margin:3px 0 0;font-weight:600}
 .ver-tb{border:1px solid var(--line);border-radius:14px;overflow:auto}.ver-tb table{width:100%;border-collapse:collapse}.ver-tb th,.ver-tb td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line)}.ver-tb .r{text-align:right;white-space:nowrap}.ver-tb tfoot td{font-weight:700;border-bottom:0}
 .ver-obs{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--surface-2)}.ver-obs p{margin:4px 0 0;line-height:1.5}
+.neg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:end}.neg-r{display:flex;flex-direction:column;gap:4px;min-height:44px;justify-content:center;font-size:14px}.neg-r small{color:var(--muted)}.eco-txt,.eco,.eco td{color:var(--ok-fg)!important}.eco-txt.mais,.eco.mais,.eco.mais td{color:var(--crit-fg)!important}.ver-tb tfoot .leve-l td{font-weight:400;border-bottom:1px solid var(--line)}@media(max-width:640px){.neg{grid-template-columns:1fr}}
+.comb-ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.comb-ctl .field{min-width:140px}.comb-sec{margin-top:18px}.comb-sec .chips{margin:14px 0}.comb-scroll{overflow-x:auto}.comb-scroll svg{min-width:560px}
+.comb-why{display:block;font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.4;max-width:340px;white-space:normal}
+.fo-g{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.fo-l{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:center}.fo-g summary{cursor:pointer;font-size:13px;color:var(--muted);margin-top:8px}.fo-g details .fo-l{padding:6px 0;border-top:1px solid var(--line)}
+.comb-scroll svg.chart{width:100%;height:auto;max-width:none;max-height:none}.comb-sec .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.fo-l select{height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);padding:0 12px;font:inherit;width:100%}
 </style>
 </head>
 <body>
@@ -1076,7 +1082,8 @@ const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
 const chance = p => rnd() < p;
 const LET = 'ABCDEFGHJKLMNPRSTUVXZ';
-const FILIAIS = ['São Paulo','Campinas','Curitiba','Belo Horizonte','Salvador'];
+const FILIAIS = ['Interior', 'Vale'];
+const SEM_FIL = 'Sem filial', filDe = v => FILIAIS.includes(v.filial) ? v.filial : SEM_FIL, filsCom = l => l.some(v => filDe(v) === SEM_FIL) ? [...FILIAIS, SEM_FIL] : FILIAIS.slice();
 const CENTROS = ['Logística','Comercial','Instalação','Manutenção de campo','Administrativo'];
 const MODELOS = [
   ['Fiat','Strada Endurance','Utilitário leve','Flex'],['Volkswagen','Saveiro Robust','Utilitário leve','Flex'],
@@ -1227,6 +1234,14 @@ const DESTINOS = ['Cliente · Zona Norte', 'Cliente · Centro', 'Obra · Residen
       lista.push({ saida:d, hSaida:pad(7 + (i + j) % 2) + ':' + pad(((i + j) * 7) % 5 * 10), kmSaida, retorno:d, hRet:pad(16 + (i + j) % 3) + ':' + pad(((i * 3 + j) % 6) * 10), kmRet, destino:DESTINOS[(i + j * 3) % 8] }); cur = Math.max(0, kmSaida - (5 + (i + j * 7) % 25)); }
     lista.forEach(u => USO.push({ id:'u' + usoSeq++, placa:v.placa, condutorId:cond, ckSaida:null, ckRet:null, obs:'', ...u })); }); })();
 USO.sort((a, b) => b.saida - a.saida || (b.hSaida > a.hSaida ? 1 : -1));
+/* abastecimentos (um registro por abastecimento) e km por dia (um registro por veículo e mês: d = { dia:km }, c = { dia:condutor }) */
+const ABAST = [], KMDIA = [];
+VEH.forEach((v, i) => { if (v.status !== 'Ativo') return; const p2 = n => String(n).padStart(2, '0'), porMes = {}, fds = i % 6 === 1; let tanque = 0, km = v.km - 3200;
+  for (let n = -45; n < 0; n++) { const d = addDays(n), w = d.getDay(), util = w > 0 && w < 6, k = util ? 45 + ((i * 31 + (n + 60) * 17) % 90) : fds ? 60 + ((i * 13 - n * 7) % 60) : 0; if (!k) continue;
+    const mes = d.getFullYear() + '-' + p2(d.getMonth() + 1), r = porMes[mes] || (porMes[mes] = { id:v.placa + '_' + mes, placa:v.placa, mes, d:{}, c:{} }); r.d[p2(d.getDate())] = k; tanque += k; km += k;
+    if (tanque > 380) { const l = Math.round(10 * tanque / (i % 7 === 3 ? 5.2 : 9 + i % 4)) / 10; ABAST.push({ id:'ab' + i + '_' + (n + 60), placa:v.placa, condutorId:v.condutorId || null, data:d, hora:p2(7 + i % 10) + ':20', litros:l, valor:Math.round(l * 589) / 100, km, posto:['Posto Central', 'Posto Rodovia', 'Auto Posto Vale'][i % 3], comb:v.comb === 'Diesel' ? 'Diesel' : 'Gasolina' }); tanque = 0; } }
+  KMDIA.push(...Object.values(porMes)); });
+ABAST.sort((a, b) => b.data - a.data);
 const usoAtual = placa => USO.find(u => u.placa === placa && !u.retorno), usoCond = id => USO.find(u => u.condutorId === id && !u.retorno), kmRod = u => u.kmRet != null ? u.kmRet - u.kmSaida : null;
 const usoPill = u => { if (u.retorno) return pill('ok', 'Devolvido', 'ok'); const d = -diffDays(u.saida); return d > 0 ? pill('crit', 'Sem retorno há ' + d + (d === 1 ? ' dia' : ' dias'), 'clock') : pill('info', 'Em uso', 'road'); };
 const CHK_GRUPOS = [
@@ -1284,7 +1299,7 @@ function nivel(dias, chave) {
   if (t === undefined) return { cls:'ok', ord:9, short:'Em dia', label:'Em dia' };
   return { cls:t <= 1 ? 'crit' : t <= 7 ? 'serious' : t <= 15 ? 'warn' : 'info', ord:1 + t, short:label, label };
 }
-const HID = { CARR:[], VEH:[], COND:[], DOCS:[], MULTAS:[], CHECK:[], MANUT:[], OCORR:[], USO:[], LOG:[] };   // registros de outras filiais enquanto o filtro global está ativo
+const HID = { CARR:[], VEH:[], COND:[], DOCS:[], MULTAS:[], CHECK:[], MANUT:[], OCORR:[], USO:[], LOG:[], ABAST:[], KMDIA:[] };   // registros de outras filiais enquanto o filtro global está ativo
 let FIL = 'Todas';
 const vehBy = p => VEH.find(v => v.placa === p) || HID.VEH.find(v => v.placa === p);
 const condBy = id => COND.find(c => c.id === id) || HID.COND.find(c => c.id === id) || (id ? { id, nome:(typeof AUTH !== 'undefined' && AUTH.real && AUTH.usuario && !AUTH.usuario.filiais.includes('*') ? 'Condutor de outra filial' : 'Condutor removido'), matricula:'—', cpf:'', cargo:'', telefone:'', email:'', filial:'', status:'Desligado', cnh:'', cat:'', validade:null, outra:true } : undefined);
@@ -1397,8 +1412,8 @@ const vLink = p => `<a href="#veiculo-${p}">${plate(p, true)}</a>`;
 const cLink = id => { const c = condBy(id); return c ? `<a href="#condutor-${id}">${esc(c.nome)}</a>` : '—'; };
 const docPill = d => { if (!d) return pill('neutral', 'Sem documentos'); const n = nivel(diffDays(d.venc), d.tipo); return pill(n.cls === 'ok' ? 'ok' : n.cls, n.cls === 'ok' ? 'Em dia' : n.short); };
 
-const PH_ICO = { 'Mapa de calor':'heat', Dashboard:'dashboard', 'Veículos':'car', Condutores:'user', Multas:'fine', Checklists:'check', 'Manutenções':'wrench', Alertas:'bell', 'Relatórios':'chart', 'Configurações':'sliders', Documentos:'file', 'Uso da frota':'road', Custos:'money' };
-const EYEBROW = { 'Usuários e acesso':'Administração', Dashboard:'Visão geral', 'Veículos':'Cadastros', Condutores:'Cadastros', Multas:'Financeiro', Custos:'Financeiro', Checklists:'Operação', 'Uso da frota':'Operação', 'Manutenções':'Manutenção', Alertas:'Monitoramento', 'Mapa de calor':'Análise', 'Relatórios':'Análise', 'Configurações':'Administração' };
+const PH_ICO = { 'Mapa de calor':'heat', Dashboard:'dashboard', 'Veículos':'car', Condutores:'user', Multas:'fine', Checklists:'check', 'Manutenções':'wrench', Alertas:'bell', 'Relatórios':'chart', 'Configurações':'sliders', Documentos:'file', 'Uso da frota':'road', 'Km e combustível':'fuel', Custos:'money' };
+const EYEBROW = { 'Usuários e acesso':'Administração', Dashboard:'Visão geral', 'Veículos':'Cadastros', Condutores:'Cadastros', Multas:'Financeiro', Custos:'Financeiro', Checklists:'Operação', 'Uso da frota':'Operação', 'Km e combustível':'Operação', 'Manutenções':'Manutenção', Alertas:'Monitoramento', 'Mapa de calor':'Análise', 'Relatórios':'Análise', 'Configurações':'Administração' };
 function pageHead(title, sub, actions) {
   return `<div class="pagehead"><div>${EYEBROW[title] ? `<span class="eyebrow">${EYEBROW[title]}</span>` : ''}<h1>${PH_ICO[title] ? `<span class="ph-ico">${ico(PH_ICO[title])}</span>` : ''}${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
 }
@@ -1545,7 +1560,7 @@ function viewDashboard() {
 
   // Frota por filial
   const SV = [['Ativo', 'var(--s1)'], ['Em manutenção', 'var(--s2)'], ['Reserva', 'var(--s3)'], ['Inativo', 'var(--muted)']];
-  const fil = FILIAIS.map(f => { const vs = VEH.filter(v => v.filial === f);
+  const fil = filsCom(VEH).map(f => { const vs = VEH.filter(v => filDe(v) === f);
     return { label:f, parts:SV.map(([n, c]) => ({ v:vs.filter(v => v.status === n).length, color:c, name:n })), tip:`${f}: ` + SV.map(([n]) => `${vs.filter(v => v.status === n).length} ${n.toLowerCase()}`).join(', ') }; });
 
   // Checklists por semana
@@ -1580,6 +1595,7 @@ function viewDashboard() {
       <div class="try">Experimente: ${COND.slice(0, 3).map(c => `<a href="#condutor-${c.id}">${c.matricula}</a>`).join('')}</div></div>
   </section>
   ${kpis}
+  ${combSec(false)}
   <section class="grid">${(() => { const ativos = VEH.filter(v => v.status !== 'Inativo').map(v => ({ v, s:saudeVeic(v.placa).total })); const med = ativos.length ? Math.round(ativos.reduce((a, b) => a + b.s, 0) / ativos.length) : 0, t = tomScore(med);
     const piores = [...ativos].sort((a, b) => a.s - b.s).slice(0, 5);
     return `<div class="card"><h2>Saúde da frota</h2><p class="sub">Nota média dos veículos (documentos, manutenção, checklist e multas)</p><div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">${ring(med, `var(--${t === 'ok' ? 'ok' : t === 'warn' ? 'warn' : 'crit'})`, 120, med + '<small>média</small>')}
@@ -1605,7 +1621,7 @@ function viewDashboard() {
     <div class="card"><h2>Multas nos últimos 6 meses</h2><p class="sub">Quantidade de infrações por mês</p>${lineChart(mp, 'Multas por mês nos últimos seis meses', 'var(--s1)')}</div>
   </section>
   <section class="grid">
-    <div class="card"><h2>Frota por filial</h2><p class="sub">Veículos por situação</p>${legend(SV.map(([n, c]) => ({ name:n, color:c })))}${stackedH(fil, 'Veículos por filial e situação')}</div>
+    <div class="card"><div class="pagehead" style="margin-bottom:8px"><div><h2>Frota por filial</h2><p class="sub" style="margin:2px 0 0">Veículos por situação</p></div><button class="btn sm" data-act="fil-org">Organizar filiais</button></div>${legend(SV.map(([n, c]) => ({ name:n, color:c })))}${stackedH(fil, 'Veículos por filial e situação')}</div>
     <div class="card"><h2>Checklists por semana</h2><p class="sub">Últimas 8 semanas</p>${legend([{ name:'Conforme', color:'var(--s1)' }, { name:'Com pendências', color:'var(--s2)' }])}${stackedV(sem, 'Checklists por semana, conformes e com pendências')}</div>
   </section>
   <section class="grid">
@@ -1647,7 +1663,7 @@ const viewVeiculos = () => listView({
   defaults:{ q:'', status:'Todos', filial:'Todos', doc:'Todos', posse:'Todos', ctr:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou condutor' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Em manutenção', 'Reserva', 'Inativo'] },
-    { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS] },
+    { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS, SEM_FIL] },
     { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] },
     { type:'select', name:'ctr', label:'Contrato', options:['Todos', 'Vencido', 'Vence em 30 dias', 'Vence em 90 dias', 'Vigente'] },
     { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos', 'Sem arquivo anexado'] }],
@@ -1655,7 +1671,7 @@ const viewVeiculos = () => listView({
   match:(v, f, q) => {
     const c = v.condutorId ? condBy(v.condutorId).nome : ''; const w = worstDoc('veiculo', v.placa); const n = w ? nivel(diffDays(w.venc), w.tipo) : { cls:'ok' };
     return (!q || norm(v.placa + ' ' + v.marca + ' ' + v.modelo + ' ' + c + ' ' + (v.locadora || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || v.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
-      && (f.status === 'Todos' || v.status === f.status) && (f.filial === 'Todos' || v.filial === f.filial) && (f.posse === 'Todos' || v.posse === f.posse) && ctrOk(v, f.ctr)
+      && (f.status === 'Todos' || v.status === f.status) && (f.filial === 'Todos' || filDe(v) === f.filial) && (f.posse === 'Todos' || v.posse === f.posse) && ctrOk(v, f.ctr)
       && (f.doc === 'Todos' || ((f.doc === 'Sem documentos' || f.doc === 'Sem arquivo anexado') && docSitOk('veiculo', v.placa, f.doc)) || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok'));
   },
   cols:[{ h:'Placa', f:v => plate(v.placa, true) }, { h:'Veículo', f:v => `${esc(v.marca)} ${esc(v.modelo)}<small>${esc(v.tipo)} · ${v.ano} · ${esc(v.cor)} · ${esc(v.comb)}</small>` },
@@ -1713,21 +1729,21 @@ const custoLoc = (v, a, b) => { if (v.posse !== 'Alugado') return 0; const ini =
 const custoV = (v, a, b) => { const loc = custoLoc(v, a, b), man = MANUT.filter(m => m.placa === v.placa && m.status === 'Concluída' && m.custo && m.data >= a && m.data <= b).reduce((s, m) => s + m.custo, 0),
   mul = MULTAS.filter(m => m.placa === v.placa && m.data >= a && m.data <= b).reduce((s, m) => s + m.valor, 0); return { loc, man, mul, tot:loc + man + mul }; };
 const custoMatch = (v, f, q) => (!q || norm(v.placa + ' ' + v.marca + ' ' + v.modelo + ' ' + (v.locadora || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || v.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
-  && (f.filial === 'Todos' || v.filial === f.filial) && (f.posse === 'Todos' || v.posse === f.posse);
+  && (f.filial === 'Todos' || filDe(v) === f.filial) && (f.posse === 'Todos' || v.posse === f.posse);
 const rs0 = n => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 const custoCurto = n => n >= 1000 ? 'R$ ' + (n / 1000).toFixed(1).replace('.', ',') + ' mil' : brl(n);
 const viewCustos = () => listView({
   id:'custos', title:'Custos', sub:'Quanto cada veículo custou no período: locação, manutenções concluídas e multas. Combustível e custo por km não entram.', actions:expBtns('custos'),
   defaults:{ q:'', filial:'Todos', posse:'Todos', de:iso(addDays(-364)), ate:iso(TODAY) },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou locadora' },
-    { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS] }, { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] },
+    { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS, SEM_FIL] }, { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] },
     { type:'date', name:'de', label:'Período de' }, { type:'date', name:'ate', label:'até' }],
   head:() => { const { a, b } = custoFiltro(), f = F.custos, rs = VEH.filter(v => custoMatch(v, f, norm(f.q || ''))).map(v => ({ v, c:custoV(v, a, b) })).sort((x, y) => y.c.tot - x.c.tot);
     const T = k => rs.reduce((s, r) => s + r.c[k], 0), tot = T('tot'), top = rs[0];
     const cor = { loc:'var(--s2)', man:'var(--s1)', mul:'var(--s3)' };
     const ch = rs.slice(0, 8).map(r => ({ label:r.v.placa, parts:[{ v:Math.round(r.c.loc), color:cor.loc }, { v:Math.round(r.c.man), color:cor.man }, { v:Math.round(r.c.mul), color:cor.mul }], txt:custoCurto(r.c.tot),
       tip:`${r.v.placa}: locação ${brl(r.c.loc)} · manutenção ${brl(r.c.man)} · multas ${brl(r.c.mul)}` })).filter(r => r.parts.some(p => p.v > 0));
-    const fil = FILIAIS.map(n => ({ n, t:rs.filter(r => r.v.filial === n).reduce((s, r) => s + r.c.tot, 0) })).sort((x, y) => y.t - x.t), mx = fil.length && fil[0].t ? fil[0].t : 1;
+    const fil = filsCom(rs.map(r => r.v)).map(n => ({ n, t:rs.filter(r => filDe(r.v) === n).reduce((s, r) => s + r.c.tot, 0) })).sort((x, y) => y.t - x.t), mx = fil.length && fil[0].t ? fil[0].t : 1;
     return `<div class="chips"><div class="chip"><span>Custo total</span><strong style="font-size:21px">${rs0(tot)}</strong><small>${fmt(a)} a ${fmt(b)}</small></div>
       <div class="chip"><span>Locação</span><strong style="font-size:21px">${rs0(T('loc'))}</strong><small>${tot ? Math.round(100 * T('loc') / tot) : 0}% do total</small></div>
       <div class="chip"><span>Manutenção</span><strong style="font-size:21px">${rs0(T('man'))}</strong><small>${tot ? Math.round(100 * T('man') / tot) : 0}% do total</small></div>
@@ -1814,7 +1830,8 @@ const viewManutencoes = () => listView({
   head:() => { const pend = MANUT.filter(m => m.status !== 'Concluída'); const ano = MANUT.filter(m => m.status === 'Concluída' && m.data.getFullYear() === TODAY.getFullYear());
     return `<div class="chips"><div class="chip"><span>Pendentes</span><strong>${pend.length}</strong><small>${MANUT.filter(m => m.status === 'Atrasada').length} atrasadas</small></div>
       <div class="chip"><span>Em andamento</span><strong>${MANUT.filter(m => m.status === 'Em andamento').length}</strong><small>veículos na oficina</small></div>
-      <div class="chip"><span>Custo no ano</span><strong>${brl(ano.reduce((s, m) => s + m.custo, 0))}</strong><small>${ano.length} serviços concluídos</small></div></div>`; },
+      <div class="chip"><span>Custo no ano</span><strong>${brl(ano.reduce((s, m) => s + m.custo, 0))}</strong><small>${ano.length} serviços concluídos</small></div>
+      ${(() => { const n = MANUT.filter(m => m.valorIni && (m.data || m.prevista) && (m.data || m.prevista).getFullYear() === TODAY.getFullYear()), e = n.reduce((t, m) => t + economia(m), 0); return `<div class="chip"><span>Economia negociada no ano</span><strong>${brl(e)}</strong><small>${n.length} orçamento${n.length === 1 ? '' : 's'} com valor inicial</small></div>`; })()}</div>`; },
   defaults:{ q:'', tipo:'Todos', status:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, serviço ou oficina' },
     { type:'select', name:'tipo', label:'Tipo', options:['Todos', 'Preventiva', 'Corretiva'] },
@@ -1824,7 +1841,7 @@ const viewManutencoes = () => listView({
     && (f.status === 'Todos' || (f.status === 'Pendentes' ? m.status !== 'Concluída' : m.status === f.status)),
   cols:[{ h:'Veículo', f:m => vLink(m.placa) }, { h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>${m.obs ? `<small class="obs-mini" title="${esc(m.obs)}">Obs.: ${esc(m.obs)}</small>` : ''}` }, { h:'Tipo', f:m => m.tipo },
     { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) },
-    { h:'Custo', a:'r num', f:m => brl(m.custo) + (m.itens && m.itens.length > 1 ? `<small>${m.itens.length} itens</small>` : '') }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m) }],
+    { h:'Custo', a:'r num', f:m => brl(m.custo) + (m.itens && m.itens.length > 1 ? `<small>${m.itens.length} itens</small>` : '') + ecoMini(m) }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m) }],
   go:m => '#veiculo-' + m.placa
 });
 
@@ -1864,6 +1881,7 @@ const viewAlertas = () => listView({
   go:null
 });
 
+const ecoMini = m => { const e = economia(m); return e ? `<small class="eco${e < 0 ? ' mais' : ''}">${e > 0 ? '−' : '+'}${brl(Math.abs(e))} vs. inicial</small>` : ''; };
 const manAcao = (m, semNota) => `<button class="btn sm btn-olho" data-act="man-ver" data-id="${m.id}" aria-label="Visualizar orçamento" title="Visualizar orçamento">${ico('eye')}</button> ${m.orcId ? arqBtn(m.orcId, m.orc, 'Orçamento') + ' ' : ''}${m.status === 'Concluída' ? (m.nf && !semNota ? arqBtn(m.nfId, m.nf, 'Nota') + ' ' : '') : `<button class="btn sm" data-act="man-upd" data-id="${m.id}">Atualizar</button> `}<button class="btn sm" data-act="man-edit" data-id="${m.id}">Editar</button> <button class="btn sm" data-act="man-rm" data-id="${m.id}">Excluir</button>`;
 function viewRelatorios() {
   const cartoes = [['alerts', 'Vencimentos de documentos', 'Lista de documentos, CNHs e cursos por data de vencimento.', 'file'],
@@ -1871,6 +1889,9 @@ function viewRelatorios() {
     ['cost', 'Custo de manutenção por veículo', 'Gasto preventivo e corretivo em um período.', 'wrench'],
     ['chk', 'Checklists com pendências', 'Itens reprovados por veículo e por condutor.', 'check'],
     ['occ', 'Ocorrências por período', 'Histórico de ocorrências da frota.', 'tri'],
+    ['savings', 'Savings: economia nas negociações', 'Valor inicial, valor final e economia de cada orçamento.', 'money'],
+    ['combv', 'Km × combustível por veículo', 'Km, fim de semana, gasto, consumo e pontos a verificar.', 'fuel'],
+    ['combc', 'Km × combustível por colaborador', 'A mesma análise, agrupada por quem dirigiu.', 'user'],
     ['semdoc', 'Cadastros sem documentos', 'Veículos, carretinhas e condutores sem documento ou sem arquivo anexado.', 'file'],
     ['fleet', 'Situação da frota por filial', 'Veículos ativos, em manutenção e em reserva.', 'chart']];
   const custo = VEH.map(v => ({ v, t:MANUT.filter(m => m.placa === v.placa && m.status === 'Concluída').reduce((s, m) => s + m.custo, 0) })).sort((a, b) => b.t - a.t).slice(0, 8);
@@ -1971,7 +1992,7 @@ function viewFichaVeiculo(placa) {
   else if (TAB.cur === 'Checklists') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de checklists</h2><button class="btn primary" data-act="ck-novo" data-placa="${v.placa}">${ico('plus')}Novo checklist</button></div>${table(ckCols(false, true), ck, null, 'Nenhum checklist realizado.')}</div>`;
   else if (TAB.cur === 'Uso') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de uso</h2>${usoAtual(v.placa) ? '' : `<button class="btn primary" data-act="uso-saida" data-placa="${v.placa}">${ico('plus')}Registrar saída</button>`}</div>${table(usoCols(false, true), USO.filter(u => u.placa === placa), null, 'Nenhuma saída registrada para este veículo.')}</div>`;
   else if (TAB.cur === 'Manutenções') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Manutenções preventivas e corretivas</h2><button class="btn primary" data-act="man-novo" data-placa="${v.placa}">${ico('plus')}Nova manutenção</button></div>${table([{ h:'Serviço', f:m => `${esc(m.desc)}<small>${esc(m.oficina)}</small>${m.obs ? `<small class="obs-mini" title="${esc(m.obs)}">Obs.: ${esc(m.obs)}</small>` : ''}` }, { h:'Tipo', f:m => m.tipo },
-      { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) }, { h:'Custo', a:'r num', f:m => brl(m.custo) },
+      { h:'Data', f:m => m.status === 'Agendada' || m.status === 'Atrasada' ? `Prevista ${fmt(m.prevista)}` : fmt(m.data) }, { h:'Km', a:'r num', f:m => num(m.km) }, { h:'Custo', a:'r num', f:m => brl(m.custo) + ecoMini(m) },
       { h:'Nota fiscal', f:m => m.nf ? arqBtn(m.nfId, m.nf, 'Ver nota') : '—' }, { h:'Status', f:m => sp(m.status) }, { h:'Ação', f:m => manAcao(m, true) }], mn)}</div>`;
   else if (TAB.cur === 'Observações') body = obsTab('VEH', v.placa, v);
   else if (TAB.cur === 'Ocorrências') body = `<div class="card"><div class="pagehead" style="margin-bottom:12px"><h2>Histórico de ocorrências</h2><button class="btn primary" data-act="oc-novo" data-placa="${v.placa}">${ico('plus')}Registrar ocorrência</button></div>${table([{ h:'Data', f:o => fmt(o.data) }, { h:'Tipo', f:o => `<b>${esc(o.tipo)}</b>` }, { h:'Descrição', f:o => esc(o.desc) }, { h:'Condutor', f:o => cLink(o.condutorId) }, { h:'Anexos', f:o => (o.anexos || []).length ? o.anexos.map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ') : '—' }, { h:'', f:o => `<button class="btn sm" data-act="reg-rm" data-t="OCORR" data-id="${o.id}">Excluir</button>` }], oc, null, 'Nenhuma ocorrência registrada.')}</div>`;
@@ -2051,11 +2072,11 @@ function viewFichaCondutor(id) {
    Navegação e renderização
    ===================================================================== */
 const MENU = [['dashboard', 'Dashboard', 'dashboard'], ['veiculos', 'Veículos', 'car'], ['carretinhas', 'Carretinhas', 'trailer'], ['condutores', 'Condutores', 'user'], ['multas', 'Multas', 'fine'],
-  ['checklists', 'Checklists', 'check'], ['uso', 'Uso da frota', 'road'], ['manutencoes', 'Manutenções', 'wrench'], ['custos', 'Custos', 'money'], ['alertas', 'Alertas', 'bell'],
+  ['checklists', 'Checklists', 'check'], ['uso', 'Uso da frota', 'road'], ['combustivel', 'Km e combustível', 'fuel'], ['manutencoes', 'Manutenções', 'wrench'], ['custos', 'Custos', 'money'], ['alertas', 'Alertas', 'bell'],
   ['relatorios', 'Relatórios', 'chart'], ['configuracoes', 'Configurações', 'sliders'], ['usuarios', 'Usuários e acesso', 'user']];
-const VIEWS = { dashboard:viewDashboard, veiculos:viewVeiculos, carretinhas:() => viewCarretinhas(), condutores:viewCondutores, multas:viewMultas, checklists:viewChecklists, uso:viewUso, manutencoes:viewManutencoes, custos:viewCustos,
+const VIEWS = { dashboard:viewDashboard, veiculos:viewVeiculos, carretinhas:() => viewCarretinhas(), condutores:viewCondutores, multas:viewMultas, checklists:viewChecklists, uso:viewUso, combustivel:() => viewCombustivel(), manutencoes:viewManutencoes, custos:viewCustos,
   alertas:viewAlertas, relatorios:viewRelatorios, configuracoes:viewConfig, usuarios:viewUsuarios };
-const TITLES = { dashboard:'Dashboard', veiculos:'Veículos', carretinhas:'Carretinhas', condutores:'Condutores', multas:'Multas', checklists:'Checklists', uso:'Uso da frota', manutencoes:'Manutenções', custos:'Custos', alertas:'Alertas', relatorios:'Relatórios', configuracoes:'Configurações', usuarios:'Usuários e acesso' };
+const TITLES = { dashboard:'Dashboard', veiculos:'Veículos', carretinhas:'Carretinhas', condutores:'Condutores', multas:'Multas', checklists:'Checklists', uso:'Uso da frota', combustivel:'Km e combustível', manutencoes:'Manutenções', custos:'Custos', alertas:'Alertas', relatorios:'Relatórios', configuracoes:'Configurações', usuarios:'Usuários e acesso' };
 
 function posPick() { const a = $('#nav-list a[aria-current]'), k = $('#nav-pick'); if (!a || !k) return; k.style.height = a.offsetHeight + 'px'; k.style.transform = `translateY(${a.offsetTop}px)`; k.style.opacity = 1; requestAnimationFrame(() => k.classList.add('on')); }
 const lumaCard = () => { const c = lumaCfg(), st = LUMA.ativa === true ? 'IA ligada no servidor.' : LUMA.ativa === false ? 'A IA ainda não foi ligada no servidor; a Luma usa o modo local.' : '';
@@ -2128,7 +2149,7 @@ function modalVeiculo() {
     <label class="field">Ano<input class="plain" id="f-ano" name="ano" type="number" min="1990" max="2027" value="2024"></label>
     <label class="field">Marca<input class="plain" id="f-marca" name="marca" placeholder="Ex.: Fiat"></label>
     <label class="field">Modelo<input class="plain" id="f-modelo" name="modelo" placeholder="Ex.: Strada"></label>
-    <label class="field">Filial<select id="f-filial" name="filial">${FILIAIS.map(f => `<option>${f}</option>`).join('')}</select></label>
+    <label class="field">Filial<select id="f-filial" name="filial">${optFil('')}</select></label>
     <label class="field">Combustível<select id="f-comb" name="comb"><option>Flex</option><option>Diesel</option><option>Gasolina</option><option>Elétrico</option></select></label>
     <label class="field">Propriedade<select id="f-posse" name="posse"><option>Próprio</option><option>Alugado</option></select></label>
     <label class="field" id="f-loc-w" hidden>Locadora<span class="combo"><input class="plain" name="locadora" data-combo="loc" placeholder="Ex.: Localiza Fleet" autocomplete="off" role="combobox" aria-expanded="false"><div class="combo-list" hidden></div></span></label>
@@ -2206,6 +2227,7 @@ function abrirArquivo(id, name) {
 }
 const optV = sel => VEH.map(v => `<option value="${v.placa}"${v.placa === sel ? ' selected' : ''}>${v.placa} · ${esc(v.marca)} ${esc(v.modelo)}</option>`).join('');
 const optC = sel => COND.filter(c => c.status !== 'Desligado' || c.id === sel).map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.nome)} (${c.matricula})</option>`).join('');
+const optFil = sel => FILIAIS.includes(sel) || (!sel && FILIAIS.length === 1) ? optL(FILIAIS, sel) : `<option value="${esc(sel || '')}" selected>${sel ? esc(sel) + ' (antiga: escolha Interior ou Vale)' : '— escolher —'}</option>` + optL(FILIAIS, '');
 const optL = (arr, sel) => arr.map(x => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
 const acoesForm = (rot, extra) => `<div class="err" id="f-err" role="alert"></div><div class="modal-actions">${extra || ''}<button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${rot}</button></div>`;
 function cpfValido(c) { c = String(c).replace(/\D/g, ''); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
@@ -2367,7 +2389,7 @@ function modalAtualizarMan(id) {
     <div class="form-grid" id="f-conc" style="margin-top:14px" hidden>
       <label class="field">Data realizada<input class="plain" name="data" type="date" value="${iso(TODAY)}" max="${iso(TODAY)}"></label>
       <label class="field">Km na entrega<input class="plain" name="km" inputmode="numeric" value="${Math.max(m.km || 0, vehBy(m.placa).km)}"></label>
-      <label class="field">Nota fiscal<input class="plain" name="arq" type="file" accept=".pdf,image/*"></label>${itensCampo(itensDe(m))}</div>
+      <label class="field">Nota fiscal<input class="plain" name="arq" type="file" accept=".pdf,image/*"></label>${iniCampo(m)}${itensCampo(itensDe(m))}</div>
     ${acoesForm('Salvar')}</form>`, true);
   manToggle(); itensSoma($('#modal-root .itens'));
 }
@@ -2379,15 +2401,21 @@ const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const vBR = n => n ? String(arred(n).toFixed(2)).replace('.', ',') : '';
 const itemLinha = it => { const q = it.qtd || 1, u = it.unit != null ? it.unit : (it.valor ? it.valor / q : 0);
   return `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" aria-label="Item" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="q" inputmode="decimal" aria-label="Quantidade" placeholder="1" autocomplete="off" value="${it.desc || it.valor ? String(q).replace('.', ',') : ''}"><input class="plain num" data-it="v" inputmode="decimal" aria-label="Valor unitário" placeholder="0,00" autocomplete="off" value="${vBR(u)}"><span class="it-sub num">${brl(arred(q * u))}</span><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`; };
-const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(quantidade × valor unitário; o total é a soma)</small></span><div class="it-row it-head"><small>Item</small><small>Qtd.</small><small>Valor unit. (R$)</small><small>Subtotal</small><span></span></div><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Total: <span class="it-total">R$ 0,00</span></b></div></div>`;
+const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(quantidade × valor unitário; o total é a soma)</small></span><div class="it-row it-head"><small>Item</small><small>Qtd.</small><small>Valor unit. (R$)</small><small>Subtotal</small><span></span></div><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Valor final: <span class="it-total">R$ 0,00</span></b></div></div>`;
 const itQtd = r => { const s = r.querySelector('[data-it=q]').value.trim(); return s ? numBR(s) : 1; };
-function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-list .it-row').forEach(r => { const q = itQtd(r), v = numBR(r.querySelector('[data-it=v]').value), st = isFinite(q) && q > 0 && isFinite(v) && v > 0 ? arred(q * v) : 0; t += st; const el = r.querySelector('.it-sub'); if (el) el.textContent = brl(st); }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); return t; }
+function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-list .it-row').forEach(r => { const q = itQtd(r), v = numBR(r.querySelector('[data-it=v]').value), st = isFinite(q) && q > 0 && isFinite(v) && v > 0 ? arred(q * v) : 0; t += st; const el = r.querySelector('.it-sub'); if (el) el.textContent = brl(st); }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); ecoDraw(box.closest('form'), t); return t; }
 function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-list .it-row')) { const d = r.querySelector('[data-it=d]').value.trim(), vs = r.querySelector('[data-it=v]').value.trim(), qs = r.querySelector('[data-it=q]').value.trim(); if (!d && !vs && !qs) continue;
     const v = vs ? numBR(vs) : 0, q = qs ? numBR(qs) : 1, nm = d || 'sem nome';
     if (!isFinite(q) || q <= 0) return { erro:'Quantidade inválida no item “' + nm + '”.' }; if (!isFinite(v) || v < 0) return { erro:'Valor inválido no item “' + nm + '”.' };
     itens.push({ desc:d || 'Item', qtd:q, unit:arred(v), valor:arred(q * v) }); } return { itens, total:arred(itens.reduce((t, x) => t + x.valor, 0)) }; }
 const orcCampo = m => `<label class="field full">Orçamento (PDF ou foto)${m && m.orcId ? ` <small>atual: ${esc(m.orc)} · enviar outro substitui</small>` : ''}<input class="plain" name="orc" type="file" accept=".pdf,image/*"></label>`;
 const orcGuardar = (f, m) => { const a = registrarArquivos(filesOf(f, 'orc'), { placa:m.placa, cat:'Manutenções' }); if (a[0]) { m.orc = ARQ[a[0]].name; m.orcId = a[0]; } };
+const economia = m => m.valorIni ? arred(m.valorIni - (m.custo || 0)) : null, pctEco = m => m.valorIni ? Math.round(1000 * economia(m) / m.valorIni) / 10 : 0;
+const ecoTxt = (ini, fim) => { if (!ini) return ''; const e = arred(ini - fim), p = String(Math.round(1000 * Math.abs(e) / ini) / 10).replace('.', ','); return e > 0 ? `Economia de ${brl(e)} (${p}%)` : e < 0 ? `Final ${brl(-e)} acima do inicial (${p}%)` : 'Sem diferença entre inicial e final'; };
+const iniCampo = m => `<div class="neg full"><label class="field">Valor inicial, antes da negociação (R$)<input class="plain num" name="valorIni" inputmode="decimal" placeholder="Opcional" autocomplete="off" value="${m && m.valorIni ? vBR(m.valorIni) : ''}"></label><div class="neg-r"><small>O valor final é a soma dos itens abaixo</small><b class="eco-txt"></b></div></div>`;
+const iniLer = d => { const t = String(d.valorIni || '').trim(); if (!t) return { v:null }; const v = numBR(t); return isFinite(v) && v >= 0 ? { v:arred(v) || null } : { erro:'Valor inicial inválido.' }; };
+function ecoDraw(form, total) { const el = form && form.querySelector('.eco-txt'); if (!el) return; const v = numBR(form.querySelector('[name=valorIni]').value), t = isFinite(v) && v > 0 && total > 0 ? ecoTxt(v, total) : ''; el.textContent = t; el.classList.toggle('mais', /acima/.test(t)); }
+document.addEventListener('input', e => { if (e.target.name === 'valorIni') itensSoma(e.target.form.querySelector('.itens')); });
 const itensDe = m => m.itens && m.itens.length ? m.itens : (m.custo ? [{ desc:'Valor do orçamento', valor:m.custo }] : []);
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.it) itensSoma(e.target.closest('.itens')); });
 /* ----- observações (diário de movimentações de veículos e condutores) ----- */
@@ -2396,7 +2424,7 @@ const fmtDH = d => d instanceof Date && !isNaN(d) ? d.toLocaleDateString('pt-BR'
 function obsTab(t, ref, r) { const L = [...(r.obsLog || [])].sort((a, b) => b.data - a.data);
   return `<div class="card"><div class="pagehead" style="margin-bottom:12px"><div><h2>Observações</h2><p class="sub" style="margin:2px 0 0">Movimentações e comentários do dia a dia, com data e quem registrou.</p></div><button class="btn primary" data-act="obs-novo" data-t="${t}" data-ref="${esc(ref)}">${ico('plus')}Nova observação</button></div>
     ${L.length ? `<div class="obs-list">${L.map(o => `<div class="obs-item"><div class="obs-meta"><b>${fmtDH(o.data)}</b><span>${esc(o.autor || '')}</span><button class="btn sm" data-act="obs-rm" data-t="${t}" data-ref="${esc(ref)}" data-id="${o.id}">Excluir</button></div><p>${esc(o.texto).replace(/\n/g, '<br>')}</p></div>`).join('')}</div>` : '<div class="empty">Nenhuma observação registrada.</div>'}</div>`; }
-function modalObs(t, ref) { openModal(`<h2>Nova observação</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${t === 'VEH' ? esc(ref) : esc((condBy(ref) || {}).nome || '')}</p><form data-form="obs-${t}" data-ref="${esc(ref)}" novalidate><div class="form-grid"><label class="field full">Observação<textarea class="plain" name="texto" rows="4" placeholder="Ex.: veículo emprestado para a filial Campinas até sexta"></textarea></label></div>${acoesForm('Salvar observação')}</form>`); }
+function modalObs(t, ref) { openModal(`<h2>Nova observação</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${t === 'VEH' ? esc(ref) : esc((condBy(ref) || {}).nome || '')}</p><form data-form="obs-${t}" data-ref="${esc(ref)}" novalidate><div class="form-grid"><label class="field full">Observação<textarea class="plain" name="texto" rows="4" placeholder="Ex.: veículo emprestado para a filial Vale até sexta"></textarea></label></div>${acoesForm('Salvar observação')}</form>`); }
 function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'Atrasada' ? 'Agendada' : (m.status || 'Agendada');
   return `<div class="form-grid">
     <label class="field">Veículo<select name="placa">${optV(m.placa || p)}</select></label>
@@ -2406,7 +2434,7 @@ function manCampos(m, p) { m = m || {}; const ed = !!m.id, st = m.status === 'At
     <label class="field">Oficina<span class="combo"><input class="plain" name="oficina" data-combo="of" autocomplete="off" role="combobox" aria-expanded="false" value="${esc(m.oficina || '')}"><div class="combo-list" hidden></div></span></label>
     <label class="field">Km ${ed ? '' : 'previsto'}<input class="plain" name="km" inputmode="numeric" value="${ed ? (m.km || 0) : vehBy(p).km}"></label>
     <label class="field">Situação<select name="status">${optL(MAN_ST, st)}</select></label>
-    ${itensCampo(itensDe(m))}${orcCampo(m.id ? m : null)}<label class="field full">Observação<textarea class="plain" name="obs" rows="2" placeholder="Comentários sobre o orçamento: prazo, garantia, negociação…">${esc(m.obs || '')}</textarea></label></div>`; }
+    ${iniCampo(m)}${itensCampo(itensDe(m))}${orcCampo(m.id ? m : null)}<label class="field full">Observação<textarea class="plain" name="obs" rows="2" placeholder="Comentários sobre o orçamento: prazo, garantia, negociação…">${esc(m.obs || '')}</textarea></label></div>`; }
 function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
   openModal(`<h2>Editar manutenção</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)} · ${esc(m.desc)}</p><form data-form="man-edit" data-id="${m.id}" novalidate>${manCampos(m)}${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="man-rm" data-id="${m.id}">Excluir</button>`)}</form>`, true);
   itensSoma($('#modal-root .itens')); }
@@ -2415,7 +2443,7 @@ function modalVerMan(id) { const m = MANUT.find(x => x.id === id); if (!m) retur
   const kv = (r, x) => `<div><dt>${r}</dt><dd>${x}</dd></div>`, qt = i => i.qtd || 1, un = i => i.unit != null ? i.unit : (i.valor || 0) / qt(i);
   openModal(`<h2>${esc(m.desc)}</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)}${v ? ' · ' + esc([v.marca, v.modelo].filter(Boolean).join(' ')) : ''}</p>
     <dl class="ver-kv">${kv('Oficina', esc(m.oficina || '—'))}${kv('Tipo', esc(m.tipo || '—'))}${kv(m.status === 'Concluída' ? 'Data realizada' : 'Data prevista', fmt(m.status === 'Concluída' ? m.data : m.prevista || m.data))}${kv('Km', num(m.km || 0))}${kv('Situação', sp(m.status))}</dl>
-    <div class="ver-tb"><table><thead><tr><th>Item</th><th class="r">Qtd.</th><th class="r">Valor unit.</th><th class="r">Subtotal</th></tr></thead><tbody>${its.length ? its.map(i => `<tr><td>${esc(i.desc)}</td><td class="r num">${String(qt(i)).replace('.', ',')}</td><td class="r num">${brl(un(i))}</td><td class="r num">${brl(i.valor || 0)}</td></tr>`).join('') : '<tr><td colspan="4">Nenhum item lançado.</td></tr>'}</tbody><tfoot><tr><td colspan="3">Total</td><td class="r num">${brl(m.custo)}</td></tr></tfoot></table></div>
+    <div class="ver-tb"><table><thead><tr><th>Item</th><th class="r">Qtd.</th><th class="r">Valor unit.</th><th class="r">Subtotal</th></tr></thead><tbody>${its.length ? its.map(i => `<tr><td>${esc(i.desc)}</td><td class="r num">${String(qt(i)).replace('.', ',')}</td><td class="r num">${brl(un(i))}</td><td class="r num">${brl(i.valor || 0)}</td></tr>`).join('') : '<tr><td colspan="4">Nenhum item lançado.</td></tr>'}</tbody><tfoot>${m.valorIni ? `<tr class="leve-l"><td colspan="3">Valor inicial</td><td class="r num">${brl(m.valorIni)}</td></tr>` : ''}<tr><td colspan="3">${m.valorIni ? 'Valor final' : 'Total'}</td><td class="r num">${brl(m.custo)}</td></tr>${m.valorIni ? `<tr class="eco${economia(m) < 0 ? ' mais' : ''}"><td colspan="4" class="r">${ecoTxt(m.valorIni, m.custo)}</td></tr>` : ''}</tfoot></table></div>
     ${m.obs ? `<div class="ver-obs"><b>Observação</b><p>${esc(m.obs).replace(/\n/g, '<br>')}</p></div>` : ''}
     <div class="modal-actions">${m.orcId ? arqBtn(m.orcId, m.orc, 'Abrir arquivo do orçamento') : ''}${m.nf ? arqBtn(m.nfId, m.nf, 'Abrir nota fiscal') : ''}<button type="button" class="btn primary" data-act="close-modal">Fechar</button></div>`, true); }
 function modalExcluirMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
@@ -2443,7 +2471,7 @@ function modalEditVeiculo(placa) {
     <label class="field">Marca<input class="plain" name="marca" value="${esc(v.marca)}"></label><label class="field">Modelo<input class="plain" name="modelo" value="${esc(v.modelo)}"></label>
     <label class="field">Ano<input class="plain" name="ano" type="number" min="1990" max="2027" value="${v.ano}"></label><label class="field">Cor<input class="plain" name="cor" value="${esc(v.cor)}"></label>
     <label class="field">Tipo<input class="plain" name="tipo" value="${esc(v.tipo)}"></label><label class="field">Combustível<select name="comb">${optL(['Flex', 'Diesel', 'Gasolina', 'Elétrico'], v.comb)}</select></label>
-    <label class="field">Filial<select name="filial">${optL(FILIAIS, v.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, v.cc)}</select></label>
+    <label class="field">Filial<select name="filial">${optFil(v.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, v.cc)}</select></label>
     <label class="field">Quilometragem<input class="plain" name="km" inputmode="numeric" value="${v.km}"></label><label class="field">Situação<select name="status">${optL(VEIC_ST, v.status)}</select></label>
     <label class="field full">Condutor atual<select name="condutorId"><option value="">— sem condutor —</option>${optC(v.condutorId)}</select></label>
     <label class="field">Propriedade<select id="f-posse" name="posse">${optL(['Próprio', 'Alugado'], v.posse)}</select></label>
@@ -2462,7 +2490,7 @@ function modalEditCondutor(id) {
     <label class="field">CPF<input class="plain" name="cpf" value="${c.cpf === '—' ? '' : c.cpf}" placeholder="000.000.000-00" inputmode="numeric"></label><label class="field">Telefone<input class="plain" name="tel" value="${c.tel === '—' ? '' : esc(c.tel)}"></label>
     <label class="field full">E-mail<input class="plain" name="email" value="${c.email === '—' ? '' : esc(c.email)}" autocomplete="off"></label>
     <label class="field">Cargo<input class="plain" name="cargo" value="${esc(c.cargo)}"></label><label class="field">Situação<select name="status">${optL(COND_ST, c.status)}</select></label>
-    <label class="field">Filial<select name="filial">${optL(FILIAIS, c.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, c.cc)}</select></label>
+    <label class="field">Filial<select name="filial">${optFil(c.filial)}</select></label><label class="field">Centro de custo<select name="cc">${optL(CENTROS, c.cc)}</select></label>
     <label class="field">Nº da CNH<input class="plain" name="cnhNum" value="${esc(c.cnhNum)}"></label><label class="field">Categoria da CNH<select name="cnhCat">${optCat(c.cnhCat)}</select></label></div>
     <div class="aviso">A validade da CNH é informada em “Renovar CNH”, na aba Documentos (para quem ainda não tem CNH cadastrada, use “Adicionar documento” e escolha CNH).</div>${acoesForm('Salvar alterações', `<button type="button" class="btn danger mr-auto" data-act="cond-rm" data-id="${c.id}">Remover condutor</button>`)}</form>`, true);
 }
@@ -2579,7 +2607,7 @@ function carrCampos(c) { c = c || {}; const a = c.posse === 'Alugado';
     <label class="field">Eixos<select name="eixos">${optL(['1', '2', '3', '4'], String(c.eixos || '1'))}</select></label><label class="field">Capacidade de carga (kg)<input class="plain" name="capacidade" inputmode="numeric" value="${c.capacidade || ''}"></label>
     <label class="field">Tara (kg)<input class="plain" name="tara" inputmode="numeric" value="${c.tara || ''}"></label><label class="field">PBT (kg)<input class="plain" name="pbt" inputmode="numeric" value="${c.pbt || ''}"></label>
     <label class="field">Renavam<input class="plain" name="renavam" value="${esc(c.renavam || '')}"></label><label class="field">Chassi<input class="plain" name="chassi" value="${esc(c.chassi || '')}"></label>
-    <label class="field">Situação<select name="status">${optL(VEIC_ST, c.status || 'Ativo')}</select></label><label class="field">Local / base<input class="plain" name="local" value="${esc(c.local || '')}" placeholder="Ex.: Pátio São Paulo"></label>
+    <label class="field">Situação<select name="status">${optL(VEIC_ST, c.status || 'Ativo')}</select></label><label class="field">Local / base<input class="plain" name="local" value="${esc(c.local || '')}" placeholder="Ex.: Pátio Vale"></label>
     <label class="field full">Veículo que puxa<select name="veiculo">${optVeic(c.veiculo)}</select></label>
     <label class="field">Propriedade<select id="f-posse" name="posse">${optL(['Próprio', 'Alugado'], c.posse || 'Próprio')}</select></label>
     <label class="field" id="f-loc-w"${a ? '' : ' hidden'}>Locadora<input class="plain" name="locadora" value="${esc(c.locadora || '')}" autocomplete="off"></label>
@@ -2619,6 +2647,128 @@ function confirmarRemocao(id) {
     <div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="doc-rm-ok" data-id="${d.id}">Remover</button></div>`);
 }
 
+/* =====================================================================
+   Km rodado × combustível
+   Km do dia: planilha do rastreador (KMDIA); sem ela, viagens de Uso da frota; sem as duas, diferença do hodômetro entre abastecimentos.
+   Quem dirigiu: condutor da planilha > registro de uso no dia > condutor atual do veículo.
+   ===================================================================== */
+const FDS_MIN_KM = 20, DIA_MAX_KM = 350;
+const isoD = t => { const p = t.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }, ehFds = t => { const w = isoD(t).getDay(); return w === 0 || w === 6; };
+const n1 = x => (Math.round(x * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 });
+function combDados(de, ate, por) {
+  const A = iso(de), B = iso(ate), kmv = {}, dono = {}, dias = {}, ent = {}, colab = por === 'Colaboradores', prox = t => { const d = isoD(t); d.setDate(d.getDate() + 1); return iso(d); };
+  for (let t = A; t <= B; t = prox(t)) dias[t] = { km:0, val:0 };
+  USO.forEach(u => { const a = iso(u.saida), b = u.retorno ? iso(u.retorno) : iso(TODAY), l = []; for (let t = a, g = 0; t <= b && g < 60; t = prox(t), g++) l.push(t);
+    const k = kmRod(u); l.forEach(t => { (dono[u.placa] = dono[u.placa] || {})[t] = u.condutorId; if (k > 0) { const m = kmv[u.placa] = kmv[u.placa] || {}; m[t] = (m[t] || 0) + k / l.length; } }); });
+  KMDIA.forEach(r => { const m = kmv[r.placa] = kmv[r.placa] || {}; Object.keys(r.d || {}).forEach(d => { m[r.mes + '-' + d] = r.d[d]; }); Object.keys(r.c || {}).forEach(d => { (dono[r.placa] = dono[r.placa] || {})[r.mes + '-' + d] = r.c[d]; }); });
+  const quem = (p, t) => (dono[p] && dono[p][t]) || (vehBy(p) || {}).condutorId || '';
+  const E = k => ent[k] || (ent[k] = { k, km:0, kmF:0, dF:0, lit:0, val:0, n:0, nF:0, mx:0, mxD:'', pl:new Set(), hod:[] });
+  VEH.forEach(v => { const m = kmv[v.placa]; if (m) Object.keys(m).forEach(t => { if (t < A || t > B || !(m[t] > 0)) return; const e = E(colab ? quem(v.placa, t) : v.placa), k = m[t]; e.km += k; e.pl.add(v.placa); if (ehFds(t)) { e.kmF += k; e.dF++; } if (k > e.mx) { e.mx = k; e.mxD = t; } dias[t].km += k; }); });
+  ABAST.forEach(x => { const t = iso(x.data); if (t < A || t > B) return; const e = E(colab ? (x.condutorId || quem(x.placa, t)) : x.placa); e.n++; e.lit += x.litros || 0; e.val += x.valor || 0; e.pl.add(x.placa); if (ehFds(t)) e.nF++; if (x.km) e.hod.push(x); dias[t].val += x.valor || 0; });
+  const L = Object.values(ent);
+  L.forEach(e => { e.kml = null; if (!colab && e.hod.length > 1) { const h = e.hod.sort((a, b) => a.km - b.km), dk = h[h.length - 1].km - h[0].km, li = h.slice(1).reduce((s, x) => s + (x.litros || 0), 0); if (dk > 0 && li > 0) { e.kml = dk / li; if (!e.km) { e.km = dk; e.hodo = true; } } }
+    if (e.kml === null && e.km && e.lit) e.kml = e.km / e.lit; e.rkm = e.km && e.val ? e.val / e.km : null; e.custoF = e.rkm ? e.rkm * e.kmF : 0; });
+  const cl = p => { const v = vehBy(p) || {}; return (v.comb === 'Diesel' ? 'D' : 'F') + (v.tipo || ''); }, g = {}; L.forEach(e => { if (e.kml && e.n > 1) { const c = cl([...e.pl][0]); (g[c] = g[c] || []).push(e.kml); } });
+  L.forEach(e => { const p = [...e.pl][0], l = (g[cl(p)] || []).sort((a, b) => a - b); e.ref = l.length >= 4 ? l[l.length >> 1] : (vehBy(p) || {}).comb === 'Diesel' ? 8 : 9; const w = e.why = [];
+    if (e.kmF >= FDS_MIN_KM) w.push(`Rodou ${num(Math.round(e.kmF))} km em ${e.dF} dia${e.dF === 1 ? '' : 's'} de fim de semana${e.custoF ? ' (cerca de ' + brl(e.custoF) + ' em combustível)' : ''}`);
+    if (e.nF) w.push(`Abasteceu ${e.nF} vez${e.nF === 1 ? '' : 'es'} no fim de semana`);
+    if (e.val && !e.km) w.push('Abasteceu, mas não há km registrado no período');
+    if (e.n > 1 && e.kml && e.kml < .7 * e.ref) w.push(`Consumo baixo: ${n1(e.kml)} km/l (parecidos fazem ${n1(e.ref)})`);
+    if (e.n > 1 && e.kml && e.kml > 1.8 * e.ref) w.push('Km alto para o combustível lançado: pode faltar abastecimento');
+    if (e.mx > DIA_MAX_KM) w.push(`${num(Math.round(e.mx))} km em um só dia (${fmt(isoD(e.mxD))})`); });
+  L.sort((a, b) => b.why.length - a.why.length || b.custoF - a.custoF || b.val - a.val);
+  const S = f => L.reduce((s, e) => s + f(e), 0);
+  return { L, dias, km:S(e => e.km), kmF:S(e => e.kmF), val:S(e => e.val), lit:S(e => e.lit), n:S(e => e.n), custoF:S(e => e.custoF), ver:L.filter(e => e.why.length).length };
+}
+const combPer = () => { const f = F.comb = Object.assign({ per:'Últimos 30 dias', por:'Veículos' }, F.comb), h = new Date(TODAY); if (f.per === 'Este mês') return { de:new Date(h.getFullYear(), h.getMonth(), 1), ate:h, f }; if (f.per === 'Mês passado') return { de:new Date(h.getFullYear(), h.getMonth() - 1, 1), ate:new Date(h.getFullYear(), h.getMonth(), 0), f }; return { de:addDays(f.per === 'Últimos 7 dias' ? -6 : f.per === 'Últimos 90 dias' ? -89 : -29), ate:h, f }; };
+function combChart(dias) { const T = Object.keys(dias), W = 760, l = 58, iw = W - l - 6, st = iw / T.length, bw = Math.max(2, Math.min(20, st * .7)); let g = '';
+  [['km', 'Km rodados', 20, 100, v => num(Math.round(v)) + ' km'], ['val', 'Combustível (R$)', 160, 80, brl]].forEach(([k, nome, y0, h, tx]) => { const mx = Math.max(...T.map(t => dias[t][k])) || 1;
+    g += `<text x="${l}" y="${y0 - 8}" class="lbl">${nome}</text><text x="${l - 6}" y="${y0 + 6}" class="lbl" text-anchor="end">${num(Math.round(mx))}</text><text x="${l - 6}" y="${y0 + h}" class="lbl" text-anchor="end">0</text><line x1="${l}" x2="${W - 6}" y1="${y0 + h}" y2="${y0 + h}" stroke="var(--line)"/>`;
+    T.forEach((t, i) => { const v = dias[t][k], bh = v ? Math.max(1.5, h * v / mx) : 0, x = l + st * i; if (bh) g += `<rect x="${x + (st - bw) / 2}" y="${y0 + h - bh}" width="${bw}" height="${bh}" rx="2" fill="var(${ehFds(t) ? '--s2' : '--s1'})"/>`;
+      g += `<rect x="${x}" y="${y0}" width="${st}" height="${h}" fill="transparent" data-tip="${esc(isoD(t).toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'2-digit' }) + ': ' + tx(v))}"/>`; }); });
+  const p = Math.ceil(T.length / 10); T.forEach((t, i) => { if (i % p === 0) g += `<text x="${l + st * (i + .5)}" y="258" class="lbl" text-anchor="middle">${t.slice(8)}/${t.slice(5, 7)}</text>`; });
+  return `${legend([{ name:'Dia útil', color:'var(--s1)' }, { name:'Fim de semana', color:'var(--s2)' }])}<div class="comb-scroll"><svg class="chart" viewBox="0 0 ${W} 264" role="img" aria-label="Km rodados e gasto com combustível por dia">${g}</svg></div>`; }
+const combNome = (e, c) => c ? (e.k ? condBy(e.k).nome : 'Sem condutor definido') : e.k;
+function combSec(full) { const { de, ate, f } = combPer(), c = f.por === 'Colaboradores', D = combDados(de, ate, f.por), pode = podeEscrever('KMDIA'), sel = (k, ops) => `<select data-comb="${k}">${optL(ops, f[k])}</select>`;
+  const bt = `<button class="btn" data-act="ab-import">${ico('down')}Importar planilha</button><button class="btn primary" data-act="ab-novo">${ico('plus')}Registrar abastecimento</button>`;
+  const cab = `<div class="pagehead" style="margin-bottom:0"><div><h2>Km rodado × combustível</h2><p class="sub" style="margin:2px 0 0">${fmt(de)} a ${fmt(ate)}: quem rodou, quanto gastou e se faz sentido</p></div><div class="comb-ctl"><label class="field"><span>Período</span>${sel('per', ['Últimos 7 dias', 'Últimos 30 dias', 'Últimos 90 dias', 'Este mês', 'Mês passado'])}</label><label class="field"><span>Ver por</span>${sel('por', ['Veículos', 'Colaboradores'])}</label>${full ? '' : '<a class="btn" href="#combustivel">Ver tudo</a>'}</div></div>`;
+  const av = semBanco('ABAST') ? '<div class="aviso">Para guardar km e abastecimentos, o administrador precisa publicar a versão nova do <b>Banco.gs</b> no Apps Script e recarregar esta página.</div>' : '';
+  if (!D.L.length) return `<section class="card comb-sec">${cab}${av}<div class="empty">Ainda não há km nem abastecimento neste período.<br>Importe a planilha do rastreador (km por dia) e a do cartão ou posto (abastecimentos), ou registre um a um.${full ? '' : `<div class="modal-actions" style="justify-content:center">${bt}</div>`}</div></section>`;
+  const chip = (a, b, x) => `<div class="chip"><span>${a}</span><strong style="font-size:21px">${b}</strong><small>${x}</small></div>`, L = full ? D.L : D.L.slice(0, 8), tr = '<span style="color:var(--muted)">—</span>';
+  return `<section class="card comb-sec">${cab}${av}<div class="chips">${chip('Km rodados', num(Math.round(D.km)), `${D.L.filter(e => e.km).length} ${c ? 'colaboradores' : 'veículos'}`)}${chip('Combustível', 'R$ ' + num(Math.round(D.val)), `${n1(D.lit)} litros em ${D.n} abastecimento${D.n === 1 ? '' : 's'}`)}${chip('Custo por km', D.km && D.val ? brl(D.val / D.km) : '—', D.km && D.lit ? n1(D.km / D.lit) + ' km/l em média' : 'faltam dados')}${chip('Km em fim de semana', num(Math.round(D.kmF)), `${D.km ? Math.round(100 * D.kmF / D.km) : 0}% do total${D.custoF ? ' · cerca de ' + brl(D.custoF) : ''}`)}${chip('A verificar', D.ver, `de ${D.L.length} ${c ? 'colaboradores' : 'veículos'}`)}</div>
+    ${combChart(D.dias)}
+    <div style="margin-top:14px">${table([{ h:c ? 'Colaborador' : 'Veículo', f:e => c ? `${esc(combNome(e, c))}<small>${esc([...e.pl].slice(0, 3).join(', '))}${e.pl.size > 3 ? '…' : ''}</small>` : `<b>${esc(e.k)}</b><small>${esc((vehBy(e.k) || {}).modelo || '')}${(vehBy(e.k) || {}).condutorId ? ' · ' + esc(condBy(vehBy(e.k).condutorId).nome) : ''}</small>` },
+      { h:'Km', a:'r num', f:e => e.km ? num(Math.round(e.km)) + (e.hodo ? '<small>pelo hodômetro</small>' : '') : tr }, { h:'Km fim de semana', a:'r num', f:e => e.kmF ? num(Math.round(e.kmF)) : tr }, { h:'Combustível', a:'r num', f:e => e.val ? brl(e.val) : tr }, { h:'R$/km', a:'r num', f:e => e.rkm ? brl(e.rkm) : tr }, { h:'km/l', a:'r num', f:e => e.kml ? n1(e.kml) : tr },
+      { h:'Avaliação', f:e => (e.why.length ? pill('warn', 'Verificar') : !e.km || !e.val ? pill('neutral', 'Dados incompletos') : pill('ok', 'Plausível')) + e.why.map(w => `<span class="comb-why">${esc(w)}</span>`).join('') }], L, e => c ? (e.k ? '#condutor-' + e.k : '') : '#veiculo-' + e.k)}</div>
+    <p class="sub" style="margin:12px 0 0">${full ? '' : D.L.length > 8 ? `Mostrando 8 de ${D.L.length}. ` : ''}“Verificar” é um ponto para conferir, não uma conclusão: plantão e emergência também rodam no fim de semana.</p></section>`; }
+function combRel(por, de, ate) { const D = combDados(de || addDays(-29), ate || new Date(TODAY), por), c = por === 'Colaboradores';
+  return { cols:[c ? 'Colaborador' : 'Veículo', c ? 'Veículos usados' : 'Modelo', 'Km', 'Km fim de semana', 'Abastecimentos', 'Litros', 'Valor combustível', 'Valor por km', 'km/l', 'Valor estimado fim de semana', 'Avaliação'],
+    rows:D.L.map(e => [combNome(e, c), c ? [...e.pl].join(', ') : (vehBy(e.k) || {}).modelo || '', num(Math.round(e.km)), num(Math.round(e.kmF)), e.n, n1(e.lit), brl(e.val), e.rkm ? brl(e.rkm) : '', e.kml ? n1(e.kml) : '', e.custoF ? brl(e.custoF) : '', e.why.join('; ') || (e.km && e.val ? 'Plausível' : 'Dados incompletos')]) }; }
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.comb; if (k) { combPer(); F.comb[k] = e.target.value; rerenderKeepScroll(); } });
+const viewCombustivel = () => listView({
+  id:'combustivel', title:'Km e combustível', sub:'Km rodado por dia comparado com os abastecimentos, por veículo e por colaborador.', actions:`<button class="btn" data-act="ab-import">${ico('down')}Importar planilha</button><button class="btn primary" data-act="ab-novo">${ico('plus')}Registrar abastecimento</button>`,
+  defaults:{ q:'', de:'', ate:'' }, filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar abastecimento por placa, condutor ou posto' }, { type:'date', name:'de', label:'De' }, { type:'date', name:'ate', label:'Até' }],
+  head:() => combSec(true), rows:() => [...ABAST].sort((a, b) => b.data - a.data || (b.hora > a.hora ? 1 : -1)), one:'abastecimento', many:'abastecimentos',
+  match:(x, f, q) => (!q || norm(x.placa + ' ' + (x.condutorId ? condBy(x.condutorId).nome : '') + ' ' + (x.posto || '')).includes(q)) && (!f.de || iso(x.data) >= f.de) && (!f.ate || iso(x.data) <= f.ate),
+  cols:[{ h:'Data', f:x => fmt(x.data) + `<small>${isoD(iso(x.data)).toLocaleDateString('pt-BR', { weekday:'short' })}${x.hora ? ' · ' + esc(x.hora) : ''}</small>` }, { h:'Veículo', f:x => vLink(x.placa) }, { h:'Condutor', f:x => x.condutorId ? esc(condBy(x.condutorId).nome) : '—' }, { h:'Posto', f:x => esc(x.posto || '—') + (x.comb ? `<small>${esc(x.comb)}</small>` : '') },
+    { h:'Litros', a:'r num', f:x => n1(x.litros || 0) }, { h:'Valor', a:'r num', f:x => brl(x.valor || 0) }, { h:'R$/litro', a:'r num', f:x => x.litros && x.valor ? brl(x.valor / x.litros) : '—' }, { h:'Km', a:'r num', f:x => x.km ? num(x.km) : '—' },
+    { h:'Ação', f:x => `<button class="btn sm" data-act="ab-edit" data-id="${esc(x.id)}">Editar</button> <button class="btn sm" data-act="ab-rm" data-id="${esc(x.id)}">Excluir</button>` }], go:null });
+function modalAbast(id) { const x = ABAST.find(a => a.id === id) || {}; if (!VEH.length) { toast('Cadastre um veículo antes.'); return; } const p = x.placa || VEH[0].placa;
+  openModal(`<h2>${x.id ? 'Editar' : 'Registrar'} abastecimento</h2><form data-form="abast" data-id="${esc(x.id || '')}" novalidate><div class="form-grid"><label class="field">Veículo<select name="placa">${optV(p)}</select></label><label class="field">Condutor<select name="condutorId"><option value="">— usar o condutor do dia —</option>${optC(x.condutorId || '')}</select></label>
+    <label class="field">Data<input class="plain" name="data" type="date" value="${iso(x.data || TODAY)}" max="${iso(TODAY)}"></label><label class="field">Horário<input class="plain" name="hora" type="time" value="${esc(x.hora || '')}"></label><label class="field">Litros<input class="plain" name="litros" inputmode="decimal" placeholder="0,00" value="${x.litros ? String(x.litros).replace('.', ',') : ''}"></label><label class="field">Valor total (R$)<input class="plain" name="valor" inputmode="decimal" placeholder="0,00" value="${x.valor ? vBR(x.valor) : ''}"></label>
+    <label class="field">Km no hodômetro (opcional)<input class="plain" name="km" inputmode="numeric" value="${x.km || ''}"></label><label class="field">Combustível<select name="comb">${optL(['Gasolina', 'Etanol', 'Diesel', 'GNV'], x.comb || ((vehBy(p) || {}).comb === 'Diesel' ? 'Diesel' : 'Gasolina'))}</select></label><label class="field full">Posto (opcional)<input class="plain" name="posto" autocomplete="off" value="${esc(x.posto || '')}"></label></div>${acoesForm('Salvar')}</form>`); }
+function abSubmit(f, d, err) { const data = d.data ? paraDia(d.data) : null, litros = numBR(d.litros), valor = numBR(d.valor), km = String(d.km || '').trim() ? numBR(d.km) : null;
+  if (!data || data > TODAY) { err.textContent = 'Informe a data (não futura).'; return true; } if (!(litros > 0)) { err.textContent = 'Informe os litros.'; return true; } if (!(valor > 0)) { err.textContent = 'Informe o valor total.'; return true; } if (km !== null && !(km >= 0)) { err.textContent = 'Km inválido.'; return true; }
+  if (semBanco('ABAST')) { err.textContent = 'O banco ainda não aceita abastecimentos: publique a versão nova do Banco.gs.'; return true; }
+  const r = { placa:d.placa, condutorId:d.condutorId || null, data, hora:d.hora || '', litros:arred(litros), valor:arred(valor), km, comb:d.comb, posto:(d.posto || '').trim() }, x = ABAST.find(a => a.id === f.dataset.id);
+  if (x) Object.assign(x, r); else ABAST.unshift({ id:'ab' + Date.now().toString(36) + Math.floor(Math.random() * 999), ...r }); if (km) subirKm(d.placa, km); closeModal(); toast('Abastecimento salvo.'); render(); return true; }
+/* ----- importação (.xlsx ou .csv): reconhece sozinha se é km por dia ou abastecimento ----- */
+function csvLer(t) { const c = t.split(/\r?\n/).slice(0, 5).join(''), sep = [';', '\t', ','].sort((a, b) => c.split(b).length - c.split(a).length)[0], out = []; let r = [], v = '', q = false;
+  for (let i = 0; i < t.length; i++) { const h = t[i]; if (q) { if (h === '"') { if (t[i + 1] === '"') { v += '"'; i++; } else q = false; } else v += h; } else if (h === '"') q = true; else if (h === sep) { r.push(v); v = ''; } else if (h === '\n') { r.push(v.replace(/\r$/, '')); out.push(r); r = []; v = ''; } else v += h; } if (v || r.length) { r.push(v); out.push(r); } return { CSV:out }; }
+function dataHora(v) { const t = String(v ?? '').trim(), p2 = n => String(n).padStart(2, '0'); if (/^\d{5}(\.\d+)?$/.test(t)) { const n = parseFloat(t), u = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5), mi = Math.round((n % 1) * 1440); return { d:new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()), h:mi ? p2(Math.floor(mi / 60) % 24) + ':' + p2(mi % 60) : '' }; }
+  let m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?:\D+(\d{1,2}):(\d{2}))?/), y, mo, da; if (m) { y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; mo = +m[2]; da = +m[1]; } else { m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:\D+(\d{1,2}):(\d{2}))?/); if (!m) return null; y = +m[1]; mo = +m[2]; da = +m[3]; }
+  const d = new Date(y, mo - 1, da); return d.getMonth() === mo - 1 && d.getDate() === da ? { d, h:m[4] ? p2(m[4]) + ':' + m[5] : '' } : null; }
+function combInterpretar(wb, csv) { const R = { ab:[], km:{}, kmC:{}, nKm:0, fora:new Set(), ruins:0, fut:0, dup:0, cab:[], de:null, ate:null }, tem = new Set(ABAST.map(x => [x.placa, iso(x.data), x.hora || '', x.litros, x.valor].join('|'))), porNome = {}; COND.forEach(c => { porNome[norm(c.nome).trim()] = c.id; porNome[String(c.matricula)] = c.id; });
+  const N = v => { let t = String(v ?? '').trim(); if (csv && /^\D*\d{1,3}(\.\d{3})+\D*$/.test(t)) t = t.replace(/\./g, ''); return impBrl(t); };
+  Object.keys(wb).forEach(nome => { const rows = wb[nome]; let hi = -1, cab; for (let i = 0; i < Math.min(rows.length, 25); i++) { const c = Array.from(rows[i] || [], h => norm(h || '').replace(/\s+/g, ' ').trim()); if (c.some(h => /placa|veiculo/.test(h)) && c.filter(Boolean).length > 2) { hi = i; cab = c; break; } if (!R.cab.length && c.filter(Boolean).length > 2) R.cab = c.filter(Boolean).slice(0, 12); }
+    if (hi < 0) return; R.cab = cab.filter(Boolean).slice(0, 16); const ix = (re, no) => cab.findIndex(h => re.test(h) && !(no && no.test(h)));
+    const I = { p:ix(/placa/), dt:ix(/^(data|dt\b|dia)/), h:ix(/^hora/), l:ix(/litro|^qtd|quantidade|volume/, /valor|preco|r\$|\/ ?l|por litro|km/), v:ix(/valor total|total.*r\$|vl.*total|valor.*(compra|abast|transa)/, /unit/), km:ix(/(km|quilometr).*(rodad|percorr|total)|distancia|percorrid/), hi:ix(/(hod|odo|km).*inic/), hf:ix(/(hod|odo|km).*fin/), hod:ix(/hodometro|odometro|km atual|^km$|quilometragem/, /inic|fin/), m:ix(/motorista|condutor|colaborador/), po:ix(/posto|estabelecimento|fornecedor/), c:ix(/combust|produto/) };
+    if (I.p < 0) I.p = ix(/veiculo/); if (I.v < 0) I.v = ix(/^valor|^total/, /unit|litro/); if (I.dt < 0) I.dt = ix(/data|periodo/); if (I.dt < 0) return; const eAb = I.l >= 0 && I.v >= 0; if (!eAb && I.km < 0 && !(I.hi >= 0 && I.hf >= 0)) return;
+    rows.slice(hi + 1).forEach(r => { if (!r) return; const g = k => k >= 0 ? r[k] ?? '' : '', pm = String(g(I.p)).toUpperCase().match(/[A-Z]{3}[ -]?\d[A-Z0-9]\d{2}/); if (!pm) return; const placa = pm[0].replace(/[ -]/, ''), dh = dataHora(g(I.dt)); if (!dh) { R.ruins++; return; } if (dh.d > TODAY) { R.fut++; return; } if (!VEH.some(v => v.placa === placa)) { R.fora.add(placa); return; }
+      const cond = porNome[norm(String(g(I.m))).trim()] || null, t = iso(dh.d); let usou = false;
+      if (eAb) { const litros = arred(N(g(I.l))), valor = arred(N(g(I.v))); if (!(litros > 0) || !(valor > 0)) { R.ruins++; return; } let hr = dh.h; if (!hr && I.h >= 0) { const q = String(g(I.h)).trim(), z = q.match(/^(\d{1,2}):(\d{2})/); if (z) hr = z[1].padStart(2, '0') + ':' + z[2]; else if (/^0?\.\d+$/.test(q)) { const mi = Math.round(+q * 1440); hr = String(Math.floor(mi / 60)).padStart(2, '0') + ':' + String(mi % 60).padStart(2, '0'); } }
+        const ch = [placa, t, hr, litros, valor].join('|'); if (tem.has(ch)) { R.dup++; return; } tem.add(ch); R.ab.push({ placa, condutorId:cond, data:dh.d, hora:hr, litros, valor, km:I.hod >= 0 ? Math.round(N(g(I.hod))) || null : null, comb:String(g(I.c)).trim(), posto:String(g(I.po)).trim() }); usou = true; }
+      else { const k = I.km >= 0 ? N(g(I.km)) : N(g(I.hf)) - N(g(I.hi)); if (!(k >= 0) || k > 3000) { R.ruins++; return; } const m = R.km[placa] = R.km[placa] || {}; if (m[t] === undefined) R.nKm++; m[t] = (m[t] || 0) + k; if (cond) (R.kmC[placa] = R.kmC[placa] || {})[t] = cond; usou = true; }
+      if (usou) { if (!R.de || dh.d < R.de) R.de = dh.d; if (!R.ate || dh.d > R.ate) R.ate = dh.d; } }); });
+  return R; }
+let IMPK = null;
+function modalImpComb() { IMPK = null; openModal(`<h2>Importar km ou abastecimentos</h2><p class="sub">Envie a planilha do rastreador ou a do cartão/posto (.xlsx ou .csv). O sistema reconhece o tipo pelas colunas e mostra um resumo antes de gravar.</p><div class="aviso"><b>Km por dia:</b> precisa de Placa, Data e Km rodado (ou Distância, ou Hodômetro inicial e final).<br><b>Abastecimento:</b> precisa de Placa, Data, Litros e Valor. Motorista, Posto, Hora e Hodômetro entram se existirem.<br>Importar de novo não duplica: abastecimentos iguais são pulados e o km do dia é substituído.</div>
+  <form data-lf="import-comb"><div class="form-grid"><label class="field full">Arquivo (.xlsx ou .csv)<input class="plain" type="file" name="arq" accept=".xlsx,.csv,.txt"></label></div><div id="imp-prev"></div><div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn" type="submit">Ler planilha</button><button type="button" class="btn primary" id="imp-ok" data-act="ab-import-ok" hidden>Importar</button></div></form>`); }
+document.addEventListener('submit', e => { const f = e.target; if (!(f instanceof HTMLFormElement) || f.dataset.lf !== 'import-comb') return; e.preventDefault(); const er = $('#f-err'), a = f.elements.arq.files[0]; er.textContent = ''; $('#imp-ok').hidden = true; IMPK = null; if (!a) { er.textContent = 'Escolha o arquivo.'; return; } const x = /\.xlsx$/i.test(a.name); if (!x && !/\.(csv|txt)$/i.test(a.name)) { er.textContent = 'Use .xlsx ou .csv. Se o arquivo for .xls, abra no Excel e salve como .xlsx.'; return; }
+  a.arrayBuffer().then(b => { if (x) return xlsxLer(b); let t; try { t = new TextDecoder('utf-8', { fatal:true }).decode(b); } catch (_) { t = new TextDecoder('windows-1252').decode(b); } return csvLer(t.replace(/^\uFEFF/, '')); }).then(wb => { const R = combInterpretar(wb, !x), n = R.ab.length + R.nKm, L = [];
+    if (R.dup) L.push(`${R.dup} já importado(s) antes, ignorado(s)`); if (R.fora.size) L.push(`${R.fora.size} placa(s) sem cadastro, ignorada(s): ${esc([...R.fora].slice(0, 8).join(', '))}${R.fora.size > 8 ? '…' : ''}`); if (R.ruins) L.push(`${R.ruins} linha(s) sem data ou valor válido`); if (R.fut) L.push(`${R.fut} linha(s) com data futura`);
+    if (!n) { $('#imp-prev').innerHTML = L.length ? `<div class="aviso">${L.join('<br>')}</div>` : ''; er.textContent = L.length ? 'Nada novo para importar neste arquivo.' : 'Não reconheci as colunas deste arquivo.' + (R.cab.length ? ' Encontrei: ' + R.cab.join(', ') + '.' : ''); return; }
+    IMPK = R; $('#imp-prev').innerHTML = `<div class="aviso"><b>${[R.ab.length ? `${R.ab.length} abastecimento(s), ${brl(R.ab.reduce((s, y) => s + y.valor, 0))}` : '', R.nKm ? `${R.nKm} dia(s) de km em ${Object.keys(R.km).length} veículo(s)` : ''].filter(Boolean).join(' · ')}</b><br>De ${fmt(R.de)} a ${fmt(R.ate)}${L.length ? '<br>' + L.join('<br>') : ''}</div>`; $('#imp-ok').hidden = false; }).catch(z => { er.textContent = 'Não consegui ler o arquivo: ' + z.message; }); });
+function combAcao(k, a) {
+  if (/^ab-/.test(k) && semBanco('ABAST')) { toast('Antes, publique a versão nova do Banco.gs no Apps Script e recarregue a página.'); return; }
+  if (k === 'ab-novo') modalAbast(); else if (k === 'ab-edit') modalAbast(a.dataset.id); else if (k === 'ab-import') modalImpComb();
+  else if (k === 'ab-rm') { const x = ABAST.find(y => y.id === a.dataset.id); if (x) openModal(`<h2>Excluir abastecimento?</h2><p><b>${esc(x.placa)}</b> · ${fmt(x.data)} · ${brl(x.valor || 0)}</p><div class="aviso">Esta ação não pode ser desfeita.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="ab-rm-ok" data-id="${esc(x.id)}">Excluir</button></div>`); }
+  else if (k === 'ab-rm-ok') { const i = ABAST.findIndex(y => y.id === a.dataset.id); if (i >= 0) ABAST.splice(i, 1); closeModal(); toast('Abastecimento excluído.'); render(); }
+  else if (k === 'ab-import-ok' && IMPK) { const R = IMPK; IMPK = null; const b = Date.now().toString(36); R.ab.forEach((x, i) => { ABAST.push({ id:'ab' + b + i, ...x }); if (x.km) subirKm(x.placa, x.km); });
+    Object.keys(R.km).forEach(p => Object.keys(R.km[p]).forEach(t => { const mes = t.slice(0, 7), dd = t.slice(8), id = p + '_' + mes; let r = KMDIA.find(y => y.id === id); if (!r) KMDIA.push(r = { id, placa:p, mes, d:{}, c:{} }); r.d[dd] = Math.round(R.km[p][t] * 10) / 10; const c = R.kmC[p] && R.kmC[p][t]; if (c) (r.c = r.c || {})[dd] = c; }));
+    closeModal(); toast('Planilha importada.'); location.hash = '#combustivel'; render(); }
+  else if (k === 'fil-org') modalFiliais();
+  else if (k === 'fil-org-ok') { let n = 0; const root = $('#modal-root'); root.querySelectorAll('.fo-g').forEach(g => { const gv = g.querySelector('[data-fg]').value; g.querySelectorAll('[data-fi]').forEach(s => { const x = s.dataset.t === 'V' ? vehBy(s.dataset.fi) : condBy(s.dataset.fi), v = s.value || gv; if (x && v && x.filial !== v) { x.filial = v; n++; } }); }); setFilial(FIL); closeModal(); toast(n ? `${n} cadastro(s) atualizado(s).` : 'Nada foi alterado.'); render(); }
+}
+/* ----- organizar filiais (Interior e Vale) ----- */
+const FIL_SUG = { Campinas:'Interior', CPS:'Interior', RP:'Interior', SJC:'Vale', Interior:'Interior', Vale:'Vale' };
+function modalFiliais() { const grupos = (l, chave) => { const g = {}; l.forEach(x => { const k = chave(x); (g[k] = g[k] || []).push(x); }); return Object.keys(g).sort((a, b) => g[b].length - g[a].length).map(k => [k, g[k]]); }, op = (vazio, sel) => `<option value="">${vazio}</option>` + optL(FILIAIS, sel);
+  const bloco = (t, l, rot, um) => l.map(([k, xs]) => `<div class="fo-g"><div class="fo-l"><div><b>${esc(rot(k))}</b><small style="display:block;color:var(--muted)">${xs.length} ${xs.length === 1 ? um : um === 'condutor' ? 'condutores' : 'veículos'}</small></div><select data-fg aria-label="Filial do grupo">${op('Não mudar', FIL_SUG[k] || '')}</select></div><details><summary>Escolher um a um</summary>${xs.map(x => `<div class="fo-l"><span>${t === 'V' ? `<b>${esc(x.placa)}</b> ${esc(x.modelo || '')}${x.condutorId ? ' · ' + esc(condBy(x.condutorId).nome) : ''}` : esc(x.nome)}</span><select data-fi="${esc(t === 'V' ? x.placa : x.id)}" data-t="${t}" aria-label="Filial">${op('Igual ao grupo', '')}</select></div>`).join('')}</details></div>`).join('');
+  openModal(`<h2>Organizar filiais</h2><p class="sub">Defina de uma vez quem é Interior e quem é Vale. Nada muda até você clicar em Salvar.</p>
+    <h3 style="margin:14px 0 8px">Veículos</h3>${bloco('V', grupos([...VEH, ...HID.VEH], v => v.filial || SEM_FIL), k => FILIAIS.includes(k) || k === SEM_FIL ? k : 'Hoje em “' + k + '”', 'veículo')}
+    <h3 style="margin:18px 0 8px">Condutores</h3>${bloco('C', grupos([...COND, ...HID.COND], c => c.filial || c.cidade || SEM_FIL), k => FILIAIS.includes(k) || k === SEM_FIL ? k : 'Hoje em “' + k + '”', 'condutor')}
+    <div class="aviso">Usuários com acesso limitado a uma filial antiga precisam ser ajustados em <b>Usuários e acesso</b>, senão deixam de ver os cadastros que mudarem.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" data-act="fil-org-ok">Salvar</button></div>`, true); }
+
 /* ----- relatórios ----- */
 let RELST = null;
 const RELS = {
@@ -2635,13 +2785,18 @@ const RELS = {
     rows:CHECK.filter(k => k.itens.length && (!de || k.data >= de) && (!ate || k.data <= ate)).sort((a, b) => b.data - a.data).map(k => [fmt(k.data), k.placa, condBy(k.condutorId).nome, k.tipo, k.itens.join(', ')]) }) },
   occ:{ t:'Ocorrências por período', per:'data', build:(de, ate) => ({ cols:['Data', 'Placa', 'Condutor', 'Tipo', 'Descrição'],
     rows:OCORR.filter(o => (!de || o.data >= de) && (!ate || o.data <= ate)).sort((a, b) => b.data - a.data).map(o => [fmt(o.data), o.placa, condBy(o.condutorId).nome, o.tipo, o.desc]) }) },
+  savings:{ t:'Savings: economia nas negociações', per:'data', build:(de, ate) => { const l = MANUT.filter(m => { const d = m.data || m.prevista; return m.valorIni && d && (!de || d >= de) && (!ate || d <= ate); }).sort((a, b) => (b.data || b.prevista) - (a.data || a.prevista)), S = f => arred(l.reduce((t, m) => t + f(m), 0)), pc = (e, i) => (i ? Math.round(1000 * e / i) / 10 : 0).toString().replace('.', ',') + '%';
+    const rows = l.map(m => [fmt(m.data || m.prevista), m.placa, m.oficina || '', m.desc, brl(m.valorIni), brl(m.custo), brl(economia(m)), pc(economia(m), m.valorIni), m.obs || '']); if (l.length) rows.push(['Total', '', '', l.length + ' orçamento(s)', brl(S(m => m.valorIni)), brl(S(m => m.custo)), brl(S(economia)), pc(S(economia), S(m => m.valorIni)), '']);
+    return { cols:['Data', 'Placa', 'Oficina', 'Orçamento', 'Valor inicial', 'Valor final', 'Valor economizado', 'Economia %', 'Observação'], rows }; } },
+  combv:{ t:'Km × combustível por veículo', per:'data', build:(de, ate) => combRel('Veículos', de, ate) },
+  combc:{ t:'Km × combustível por colaborador', per:'data', build:(de, ate) => combRel('Colaboradores', de, ate) },
   semdoc:{ t:'Cadastros sem documentos', per:null, build:() => { const P = { sem:'Nenhum documento cadastrado', semArq:'Documento sem arquivo anexado' }, rows = [];
     VEH.forEach(v => { const s = docSit('veiculo', v.placa); if (s !== 'ok') rows.push(['Veículo', v.placa, v.marca + ' ' + v.modelo, v.filial || '', v.status || '', P[s]]); });
     CARR.forEach(c => { const s = docSit('carretinha', c.placa); if (s !== 'ok') rows.push(['Carretinha', c.placa, [c.tipo, c.marca, c.modelo].filter(Boolean).join(' '), c.local || '', c.status || '', P[s]]); });
     COND.forEach(c => { const s = docSit('condutor', c.id); if (s !== 'ok') rows.push(['Condutor', c.matricula || '', c.nome, c.filial || '', c.status || '', P[s]]); });
     return { cols:['Tipo', 'Placa / matrícula', 'Descrição', 'Filial', 'Situação', 'Pendência'], rows }; } },
   fleet:{ t:'Situação da frota por filial', per:null, build:() => ({ cols:['Filial', 'Ativos', 'Em manutenção', 'Reserva', 'Inativos', 'Total'],
-    rows:FILIAIS.map(f => { const l = VEH.filter(v => v.filial === f), c = s => l.filter(v => v.status === s).length; return [f, c('Ativo'), c('Em manutenção'), c('Reserva'), c('Inativo'), l.length]; }) }) }
+    rows:filsCom(VEH).map(f => { const l = VEH.filter(v => filDe(v) === f), c = s => l.filter(v => v.status === s).length; return [f, c('Ativo'), c('Em manutenção'), c('Reserva'), c('Inativo'), l.length]; }) }) }
 };
 function abrirRelatorio(k) {
   const r = RELS[k]; if (!r) return; RELST = { k };
@@ -2666,6 +2821,7 @@ function copiarRel() {
 function salvarExtra(f, d) {
   const err = $('#f-err'), fm = f.dataset.form, hoje = new Date(TODAY);
   if (/^carr/.test(fm) && carrSubmit(f, d, err)) return true;
+  if (fm === 'abast') return abSubmit(f, d, err);
   if (/^obs-/.test(fm)) { const t = fm.slice(4), r = OBS_T[t] && OBS_T[t].ach(f.dataset.ref), tx = (d.texto || '').trim(); if (!r) return true;
     if (!tx) { err.textContent = 'Escreva a observação.'; return true; }
     (r.obsLog = r.obsLog || []).push({ id:'o' + Date.now().toString(36) + Math.floor(Math.random() * 999), data:new Date(), autor:AUTH.usuario ? AUTH.usuario.nome : 'Usuário', texto:tx.slice(0, 2000) });
@@ -2761,10 +2917,10 @@ function salvarExtra(f, d) {
     if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
     if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
     if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-    if (it.erro) { err.textContent = it.erro; return true; }
+    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status, custo = it.total;
-    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null, obs:(d.obs || '').trim() }); orcGuardar(f, MANUT[0]);
+    MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, valorIni:vi.v, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null, obs:(d.obs || '').trim() }); orcGuardar(f, MANUT[0]);
     if (st === 'Concluída') subirKm(d.placa, km);
     const v = vehBy(d.placa); if (st === 'Em andamento' && v.status === 'Ativo') v.status = 'Em manutenção';
     closeModal(); toast(`Manutenção registrada (${st.toLowerCase()}).`); render(); return true;
@@ -2775,10 +2931,10 @@ function salvarExtra(f, d) {
     if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
     if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
     if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-    if (it.erro) { err.textContent = it.erro; return true; }
+    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
-    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st, obs:(d.obs || '').trim() }); orcGuardar(f, m);
+    Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, valorIni:vi.v, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st, obs:(d.obs || '').trim() }); orcGuardar(f, m);
     if (st === 'Concluída') subirKm(m.placa, km);
     [velha, m.placa].forEach(p => { const v = vehBy(p); if (!v) return; const and = MANUT.some(x => x.placa === p && x.status === 'Em andamento');
       if (and && v.status === 'Ativo') v.status = 'Em manutenção'; else if (!and && v.status === 'Em manutenção') v.status = 'Ativo'; });
@@ -2790,10 +2946,10 @@ function salvarExtra(f, d) {
       const data = d.data ? paraDia(d.data) : null, km = numBR(d.km), it = itensLer(f);
       if (!data || data > hoje) { err.textContent = 'Informe a data realizada (não futura).'; return true; }
       if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-      if (it.erro) { err.textContent = it.erro; return true; }
+      if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
       const custo = it.total;
       const arq = registrarArquivos(filesOf(f, 'arq'), { placa:m.placa, cat:'Manutenções' });
-      m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; m.itens = it.itens; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
+      m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; m.valorIni = vi.v; m.itens = it.itens; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
       if (v.status === 'Em manutenção' && !MANUT.some(x => x !== m && x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo';
       toast('Manutenção concluída. Os alertas dela serão encerrados na próxima verificação.');
     } else {
@@ -3003,7 +3159,7 @@ const EXPS = {
     const { a, b } = custoFiltro(), rs = linhasFiltradas(), C = v => custoV(v, a, b);
     const defs = [D('Placa', 'txt', 10, v => v.placa), D('Veículo', 'txt', 24, v => modeloV(v)), D('Filial', 'txt', 16, v => v.filial), D('Propriedade', 'txt', 12, v => v.posse), D('Locadora', 'txt', 20, v => v.locadora || ''),
       D('Locação (R$)', 'brl', 14, v => C(v).loc), D('Manutenção (R$)', 'brl', 15, v => C(v).man), D('Multas (R$)', 'brl', 13, v => C(v).mul), D('Total (R$)', 'brl', 14, v => C(v).tot)];
-    const fil = FILIAIS.map(n => { const l = rs.filter(v => v.filial === n); return { n, loc:somaBrl(l, v => C(v).loc), man:somaBrl(l, v => C(v).man), mul:somaBrl(l, v => C(v).mul), tot:somaBrl(l, v => C(v).tot) }; });
+    const fil = filsCom(rs).map(n => { const l = rs.filter(v => filDe(v) === n); return { n, loc:somaBrl(l, v => C(v).loc), man:somaBrl(l, v => C(v).man), mul:somaBrl(l, v => C(v).mul), tot:somaBrl(l, v => C(v).tot) }; });
     const fdef = [D('Filial', 'txt', 18, r => r.n), D('Locação (R$)', 'brl', 14, r => r.loc), D('Manutenção (R$)', 'brl', 15, r => r.man), D('Multas (R$)', 'brl', 13, r => r.mul), D('Total (R$)', 'brl', 14, r => r.tot)];
     const t = k => somaBrl(rs, v => C(v)[k]);
     return { arquivo:'custos', xlsx:{ abas:[{ nome:'Custos por veículo', ...tabX(defs, rs) }, { nome:'Por filial', ...tabX(fdef, fil) }] },
@@ -3172,6 +3328,7 @@ document.addEventListener('click', e => {
     else if (k === 'man-novo') modalManutencao(a.dataset.placa);
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
     else if (k === 'man-ver') modalVerMan(a.dataset.id);
+    else if (/^(ab-|fil-org)/.test(k)) combAcao(k, a);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
     else if (k === 'man-rm') modalExcluirMan(a.dataset.id);
     else if ((k === 'obs-novo' || k === 'obs-rm' || k === 'obs-rm-ok') && AUTH.usuario && !podeEscrever(a.dataset.t)) toast('O seu perfil não permite alterar observações.');
@@ -3306,7 +3463,7 @@ document.addEventListener('submit', e => {
     if (!cpfValido(cpf)) { err.textContent = 'CPF inválido. Confira os números.'; return; }
     if (!d.val) { err.textContent = 'Informe a validade da CNH.'; return; }
     const id = AUTH.real ? 'c' + nid(COND.length + 1) : 'c' + String(COND.length + HID.COND.length + 1).padStart(2, '0'); const venc = new Date(d.val + 'T00:00:00');
-    COND.unshift({ id, nome:d.nome.trim(), matricula:'M-' + (1040 + COND.length * 7), cpf:cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'), cargo:d.cargo.trim() || 'Motorista', filial:FILIAIS[0], cc:'Administrativo',
+    COND.unshift({ id, nome:d.nome.trim(), matricula:'M-' + (1040 + COND.length * 7), cpf:cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'), cargo:d.cargo.trim() || 'Motorista', filial:FILIAIS.length === 1 ? FILIAIS[0] : '', cc:'Administrativo',
       admissao:new Date(TODAY), tel:'—', email:'—', cnhNum:'—', cnhCat:d.cat, status:'Ativo', cnhVenc:venc });
     DOCS.push({ id:'d' + nid(docSeq++), dono:'condutor', ref:id, tipo:'CNH', cat:'CNH', venc, emissao:new Date(venc.getTime() - 1825 * DAY), arquivo:'cnh_' + id + '.pdf' });
     closeModal(); toast('Condutor cadastrado.'); location.hash = '#condutor-' + id; render();
@@ -3380,7 +3537,7 @@ $('#global-search').innerHTML = searchBox('all', 'Buscar placa ou condutor', 'q-
 seedLog();
 
 /* ----- filtro global por filial: os registros de outras filiais saem das listas (ficam guardados em HID) enquanto o filtro está ativo ----- */
-const FARR = { CARR, VEH, COND, DOCS, MULTAS, CHECK, MANUT, OCORR, USO, LOG };
+const FARR = { CARR, VEH, COND, DOCS, MULTAS, CHECK, MANUT, OCORR, USO, LOG, ABAST, KMDIA };
 function aplicarFilial(nova) {
   Object.keys(FARR).forEach(k => { const a = FARR[k]; a.forEach((x, i) => { if (x.__i === undefined) x.__i = -1e6 + i; }); });
   Object.keys(FARR).forEach(k => { FARR[k].push(...HID[k]); HID[k].length = 0; FARR[k].sort((a, b) => (a.__i - b.__i)); FARR[k].forEach((x, i) => x.__i = i); });
@@ -3388,7 +3545,7 @@ function aplicarFilial(nova) {
   if (nova !== 'Todas') {
     const vf = {}, cf = {}; VEH.forEach(v => vf[v.placa] = v.filial); COND.forEach(c => cf[c.id] = c.filial);
     const pr = { CARR:() => true, VEH:v => v.filial === nova, COND:c => c.filial === nova, DOCS:d => d.dono === 'carretinha' || (d.dono === 'veiculo' ? vf[d.ref] : cf[d.ref]) === nova, MULTAS:m => vf[m.placa] === nova, CHECK:c => vf[c.placa] === nova, MANUT:m => vf[m.placa] === nova,
-      OCORR:o => vf[o.placa] === nova, USO:u => vf[u.placa] === nova, LOG:a => a.filial === nova };
+      OCORR:o => vf[o.placa] === nova, USO:u => vf[u.placa] === nova, ABAST:x => vf[x.placa] === nova, KMDIA:x => vf[x.placa] === nova, LOG:a => a.filial === nova };
     Object.keys(FARR).forEach(k => { const a = FARR[k], keep = [], out = []; a.forEach(x => (pr[k](x) ? keep : out).push(x)); a.length = 0; a.push(...keep); HID[k].push(...out); });
   }
 }
@@ -3491,16 +3648,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#luma-c
 
 /* ----- acesso (login e perfis) e banco de dados: Google Sheets + Drive via Apps Script próprio da frota ----- */
 const API_URL_PADRAO = 'https://script.google.com/macros/s/AKfycby7VyGv57b-QAJnh53SbTyGokwDvjbjq9q0NsURsi9vwcj1DV5jAVm7_WUO1EYKCmq5ew/exec';   // opcional: cole aqui a URL /exec do seu Apps Script para os usuários não precisarem digitar
-const DBT = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR'];
+const DBT = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR', 'ABAST', 'KMDIA'];
 const TODAS_FILIAIS = FILIAIS.slice();
 const AUTH = { real:false, demo:false, usuario:null, token:'', lembrar:true, expirou:false, idAnterior:null };
 const DB = { pronto:false, estado:'local', versoes:{}, hash:{}, timer:null, salvando:false, envios:0, msg:'', avisouArq:false, poll:null, seed:null, saindo:false };
 const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
 const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
-const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
-const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'], operador:['CHECK', 'OCORR', 'USO', 'ARQ'], consulta:[] };
-const ACT_TAB = { 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
-const FORM_TAB = { 'obs-VEH':'VEH', 'obs-COND':'COND', 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
+const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, abastecimentos, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
+const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'ABAST', 'KMDIA'], operador:['CHECK', 'OCORR', 'USO', 'ARQ', 'ABAST'], consulta:[] };
+const ACT_TAB = { 'ab-novo':'ABAST', 'ab-edit':'ABAST', 'ab-rm':'ABAST', 'ab-rm-ok':'ABAST', 'ab-import':'KMDIA', 'ab-import-ok':'KMDIA', 'fil-org':'VEH', 'fil-org-ok':'VEH', 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const FORM_TAB = { abast:'ABAST', 'obs-VEH':'VEH', 'obs-COND':'COND', 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
 const sessGet = () => { try { return sessionStorage.getItem('ug-sessao') || localStorage.getItem('ug-sessao') || ''; } catch (_) { return ''; } };
@@ -3564,7 +3721,7 @@ function authEntrar() {
 }
 function authPerfil() {
   const u = AUTH.usuario; if (!u) return; document.body.dataset.perfil = u.perfil;
-  const ok = u.filiais.includes('*') ? TODAS_FILIAIS : TODAS_FILIAIS.filter(f => u.filiais.includes(f)); FILIAIS.length = 0; FILIAIS.push(...ok);
+  const ok = u.filiais.includes('*') ? TODAS_FILIAIS.slice() : TODAS_FILIAIS.filter(f => u.filiais.includes(f)); ok.push(...u.filiais.filter(f => f !== '*' && !TODAS_FILIAIS.includes(f))); FILIAIS.length = 0; FILIAIS.push(...ok);
   let st = $('#perm-css'); if (!st) { st = document.createElement('style'); st.id = 'perm-css'; document.head.appendChild(st); }
   st.textContent = Object.keys(ACT_TAB).filter(a => !podeEscrever(ACT_TAB[a])).map(a => `[data-act="${a}"]`).join(',') + '{display:none!important}';
   const ini = u.nome.trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase() || 'U';
@@ -3620,6 +3777,8 @@ function dbLinhas(t) {
   const todos = HID[t].length ? FARR[t].concat(HID[t]).sort((a, b) => (a.__i === undefined ? 1e9 : a.__i) - (b.__i === undefined ? 1e9 : b.__i)) : FARR[t];
   return todos.map(x => JSON.stringify(x, dbRep));
 }
+/* tabela que o Banco.gs publicado ainda não conhece: não tenta salvar (evita travar o restante) */
+const semBanco = t => AUTH.real && DB.pronto && DB.versoes[t] === undefined;
 const dbHash = t => dbLinhas(t).join('\n');
 const dbRev = s => JSON.parse(s, (k, v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(v) ? new Date(v) : v);
 function dbChip() { const el = $('#sync'); if (!el) return; const m = { local:['', 'Modo demonstração'], conectando:['pend', 'Conectando…'], ok:['ok', 'Banco sincronizado'], pend:['pend', DB.envios ? (DB.envios > 1 ? 'Enviando arquivos… faltam ' + DB.envios : 'Enviando arquivo…') : 'Salvando…'], erro:['erro', 'Sem conexão com o banco'], aguarda:['aguarda', 'Banco vazio'] }[DB.estado] || ['', ''];
@@ -3658,11 +3817,11 @@ function dbPerguntaVazio() {
     <div class="modal-actions"><button class="btn" data-act="db-exemplo">Enviar dados de exemplo</button><button class="btn primary" data-act="db-vazio-ok">Começar vazio</button></div>`);
 }
 function dbAgendar() { if (!DB.pronto) return; clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 1500); }
-function dbPendentes() { return DBT.filter(t => podeEscrever(t) && dbHash(t) !== DB.hash[t]); }
+function dbPendentes() { return DBT.filter(t => podeEscrever(t) && !semBanco(t) && dbHash(t) !== DB.hash[t]); }
 function dbSalvar(forcar) {
   if (!DB.pronto || AUTH.expirou) return Promise.resolve();
   if (DB.salvando) { clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 1200); return Promise.resolve(); }
-  const lista = DBT.filter(t => podeEscrever(t) && (forcar === true || dbHash(t) !== DB.hash[t]));
+  const lista = DBT.filter(t => podeEscrever(t) && !semBanco(t) && (forcar === true || dbHash(t) !== DB.hash[t]));
   if (!lista.length) { if (!DB.envios) dbEstado('ok', 'Tudo salvo.'); return Promise.resolve(); }
   DB.salvando = true; dbEstado('pend', 'Salvando na planilha…');
   let p = Promise.resolve(), conflito = false, negado = false;

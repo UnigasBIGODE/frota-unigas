@@ -8,14 +8,14 @@
  *   GEMINI_MODEL                  -> opcional (padrão gemini-3.8-flash)
  *   DRIVE_FOLDER_ID           -> opcional; se vazio, cria a pasta "Frota Unigás - Documentos"
  */
-var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR'];
-var ABAS = { VEH: 'DB_Veiculos', CARR: 'DB_Carretinhas', COND: 'DB_Condutores', DOCS: 'DB_Documentos', MULTAS: 'DB_Multas', CHECK: 'DB_Checklists', MANUT: 'DB_Manutencoes', OCORR: 'DB_Ocorrencias', USO: 'DB_Uso_Frota', LOG: 'DB_Alertas', ARQ: 'DB_Arquivos', CFG: 'DB_Config' };
+var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR', 'ABAST', 'KMDIA'];
+var ABAS = { VEH: 'DB_Veiculos', CARR: 'DB_Carretinhas', COND: 'DB_Condutores', DOCS: 'DB_Documentos', MULTAS: 'DB_Multas', CHECK: 'DB_Checklists', MANUT: 'DB_Manutencoes', OCORR: 'DB_Ocorrencias', USO: 'DB_Uso_Frota', LOG: 'DB_Alertas', ARQ: 'DB_Arquivos', CFG: 'DB_Config', ABAST: 'DB_Abastecimentos', KMDIA: 'DB_Km_Diario' };
 var ABA_USU = 'DB_Usuarios', ABA_SES = 'DB_Sessoes', ABA_AUD = 'DB_Auditoria';
 var COLS_USU = ['id', 'nome', 'email', 'perfil', 'filiais', 'ativo', 'salt', 'hash', 'trocarSenha', 'tentativas', 'bloqueadoAte', 'criadoEm', 'ultimoLogin'];
 var PERFIS = {
   admin:    { nome: 'Administrador', escrita: TABELAS.slice(), usuarios: true },
-  gestor:   { nome: 'Gestor',        escrita: ['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ'] },
-  operador: { nome: 'Operador',      escrita: ['CHECK', 'OCORR', 'USO', 'ARQ'] },
+  gestor:   { nome: 'Gestor',        escrita: ['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'ABAST', 'KMDIA'] },
+  operador: { nome: 'Operador',      escrita: ['CHECK', 'OCORR', 'USO', 'ARQ', 'ABAST'] },
   consulta: { nome: 'Consulta',      escrita: [] }
 };
 var ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
@@ -151,7 +151,7 @@ function mapas_(extraVeh, extraCond) {
 function filialDe_(t, o, m) {
   if (t === 'VEH' || t === 'COND' || t === 'LOG') return o.filial;
   if (t === 'DOCS') return o.dono === 'carretinha' ? null : o.dono === 'veiculo' ? m.vf[o.ref] : m.cf[o.ref];
-  if (t === 'MULTAS' || t === 'CHECK' || t === 'MANUT' || t === 'OCORR' || t === 'USO') return m.vf[o.placa];
+  if (t === 'MULTAS' || t === 'CHECK' || t === 'MANUT' || t === 'OCORR' || t === 'USO' || t === 'ABAST' || t === 'KMDIA') return m.vf[o.placa];
   return null;
 }
 function dentro_(esc, f) { return esc === null || f === null || (f !== undefined && esc.indexOf(f) >= 0); }

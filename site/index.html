@@ -931,6 +931,14 @@ body.nav-min .brand .brand-mini svg{width:24px;height:24px}
 .fo-g{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}.fo-l{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:center}.fo-g summary{cursor:pointer;font-size:13px;color:var(--muted);margin-top:8px}.fo-g details .fo-l{padding:6px 0;border-top:1px solid var(--line)}
 .comb-scroll svg.chart{width:100%;height:auto;max-width:none;max-height:none}.comb-sec .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .fo-l select{height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);padding:0 12px;font:inherit;width:100%}
+.ck-dica{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.ck-foto{flex:1 1 100%}.ck-foto[hidden]{display:none}.ck-row .seg{flex:none}.ck-row .nm{flex:1 1 260px}
+.it-row{grid-template-columns:minmax(0,1fr) 50px 92px 44px 92px 92px 38px}.it-row input[readonly]{opacity:.6;cursor:default}.it-ig{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted);cursor:pointer}.it-ig input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.it-eco{display:block;color:var(--ok-fg);font-size:12px}.it-eco.mais{color:var(--crit-fg)}.it-foot{align-items:flex-start}.it-tot{display:flex;flex-direction:column;align-items:flex-end;gap:3px}.it-tot .it-ini{color:var(--ink-2);font-size:14px}.it-tot .eco-txt{font-size:14px}
+@media(max-width:640px){.it-head{display:none}.it-list .it-row{grid-template-columns:54px minmax(0,1fr) 48px minmax(0,1fr) 38px;padding:10px 0;border-bottom:1px solid var(--line)}.it-row [data-it=d]{grid-column:1/5}.it-row .btn{grid-column:5;grid-row:1}.it-row .it-sub{display:block;grid-column:1/-1}}
+body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-perfil=condutor] :is(.side,.menu-btn,#global-search,.fil,.cmdk-btn,.bellw,.luma-botao,.luma-chat){display:none!important}body[data-perfil=condutor] .top{justify-content:flex-end}
+[hidden]#usr-cond,[hidden]#usr-fil{display:none!important}
+.ch{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}.ch h1{margin:4px 0 0}.ch-v{display:flex;align-items:center;gap:14px;margin-bottom:14px}.ch-v small,.ch-l small{display:block;color:var(--muted);margin-top:2px}.ch-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.ch-b .btn{min-height:52px;justify-content:center}.ch-b .btn.primary{grid-column:1/-1;font-size:16px}
+.ch-l{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.ch-l>div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1244,16 +1252,41 @@ VEH.forEach((v, i) => { if (v.status !== 'Ativo') return; const p2 = n => String
 ABAST.sort((a, b) => b.data - a.data);
 const usoAtual = placa => USO.find(u => u.placa === placa && !u.retorno), usoCond = id => USO.find(u => u.condutorId === id && !u.retorno), kmRod = u => u.kmRet != null ? u.kmRet - u.kmSaida : null;
 const usoPill = u => { if (u.retorno) return pill('ok', 'Devolvido', 'ok'); const d = -diffDays(u.saida); return d > 0 ? pill('crit', 'Sem retorno há ' + d + (d === 1 ? ' dia' : ' dias'), 'clock') : pill('info', 'Em uso', 'road'); };
-const CHK_GRUPOS = [
+const CK_FOTO = '1.11 Foto da etiqueta de revisão no para-brisa', CK_CARR = '1.20 Carreta está em sua estrutura em bom estado de conservação (sem desgaste ou amassados; pino de segurança e cabo de aço do engate adequados; calço e solda em bom estado)';
+const CHK_GRUPOS = [{ n:'1. Inspeção do veículo', ic:'check', itens:[
+  '1.1 Licenciamento do veículo e CNH do condutor',
+  '1.2 Painel de instrumentos está funcionando adequadamente (marcador de combustível, temperatura, outros)',
+  '1.3 Funcionamento do ar-condicionado',
+  '1.4 Sistema de telemetria funcionando corretamente?',
+  '1.5 Funcionamento das luzes de segurança (setas, faróis, ré, freio e pisca-alerta)',
+  '1.6 Ausência de materiais, ferramentas, objetos e equipamentos no interior do veículo',
+  '1.7 Organização geral dos materiais, ferramentas e equipamentos no compartimento de carga',
+  '1.8 Acúmulo de sujeira na parte externa do veículo (compromete a imagem Unigás)',
+  '1.9 Funcionamento do sinal sonoro de ré',
+  '1.10 Níveis de óleo do motor e conformidade com a etiqueta do para-brisa (data/km)',
+  CK_FOTO,
+  '1.12 Situação geral dos pneus',
+  '1.13 Chave de roda, triângulo, macaco e step',
+  '1.14 Níveis de água / fluido de freio',
+  '1.15 Funilaria em geral do veículo',
+  '1.16 Situação do estofamento',
+  '1.17 Estado de conservação do assoalho',
+  '1.18 Situação dos vidros em geral',
+  '1.19 Limpador de para-brisa (palhetas e reservatório)',
+  CK_CARR,
+  '1.21 O veículo possui controle de torque aplicado em todas as rodas e estão alinhados conforme orientação?'] }];
+const CK_DICA = { '1.8 Acúmulo de sujeira na parte externa do veículo (compromete a imagem Unigás)':'“Atende” = veículo limpo', [CK_FOTO]:'Tire a foto pelo celular ou escolha o arquivo', [CK_CARR]:'Responda só se o veículo estiver com carretinha' };
+/* checklists feitos antes de 29/12/2026 (sem mod) continuam abrindo com as perguntas da época */
+const CHK_GRUPOS_V1 = [
   { n:'Documentação', ic:'file', itens:['Documentos a bordo','CNH do condutor válida','Licenciamento (CRLV) em dia'] },
   { n:'Segurança', ic:'shield', itens:['Freios','Pneus','Estepe calibrado','Cintos de segurança','Extintor de incêndio','Triângulo e kit de primeiros socorros','Macaco e chave de roda'] },
   { n:'Mecânica', ic:'wrench', itens:['Nível de óleo','Água do radiador','Fluido de freio','Bateria','Vazamentos sob o veículo'] },
   { n:'Elétrica e visibilidade', ic:'bulb', itens:['Faróis e lanternas','Setas e luz de freio','Retrovisores','Limpador de para-brisa','Buzina'] },
   { n:'Carroceria e cabine', ic:'car', itens:['Limpeza interna','Lataria sem avarias novas','Vidros e para-brisa','Painel sem luzes de alerta'] },
   { n:'Carga e equipamentos GLP', ic:'fuel', itens:['Fixação dos cilindros','Mangueiras e válvulas sem vazamento','Sinalização de risco e rótulos','EPIs do condutor'] }];
-const CHK_ITENS = CHK_GRUPOS.flatMap(g => g.itens);
-const CHK_CRIT = new Set(['Freios','Pneus','Cintos de segurança','Extintor de incêndio','Faróis e lanternas','Setas e luz de freio','Documentos a bordo','CNH do condutor válida','Fixação dos cilindros','Mangueiras e válvulas sem vazamento']);
-const CHK_GRUPO_DE = it => CHK_GRUPOS.find(g => g.itens.includes(it));
+const CHK_ITENS = CHK_GRUPOS.flatMap(g => g.itens), ckGrupos = k => k.mod === 2 ? CHK_GRUPOS : CHK_GRUPOS_V1, ckItens = k => ckGrupos(k).flatMap(g => g.itens), ckCurto = l => l.map(i => i.split(' (')[0]).join('; ');
+const CHK_CRIT = new Set([...[0, 4, 11, 13, 19, 20].map(i => CHK_ITENS[i]), 'Freios','Pneus','Cintos de segurança','Extintor de incêndio','Faróis e lanternas','Setas e luz de freio','Documentos a bordo','CNH do condutor válida','Fixação dos cilindros','Mangueiras e válvulas sem vazamento']);
+const CHK_GRUPO_DE = it => [...CHK_GRUPOS, ...CHK_GRUPOS_V1].find(g => g.itens.includes(it));
 const COMB_NIV = ['Reserva','1/4','1/2','3/4','Cheio'];
 const ckResultado = itens => itens.some(i => CHK_CRIT.has(i)) ? 'Reprovado' : itens.length ? 'Com pendências' : 'Conforme';
 const CHECK = [];
@@ -1263,7 +1296,7 @@ for (let w = 0; w < 8; w++) {
     const v = pick(VEH.filter(x => x.status === 'Ativo')); const bad = chance(.18);
     const itens = [...new Set(bad ? [pick(CHK_ITENS), ...(chance(.3) ? [pick(CHK_ITENS)] : [])] : [])];
     const na = CHK_ITENS.filter(i => !itens.includes(i) && chance(.04));
-    CHECK.push({ id:'k' + CHECK.length, placa:v.placa, condutorId:v.condutorId || pick(COND).id, data:addDays(-(w * 7 + int(w === 0 ? 0 : 0, 6))),
+    CHECK.push({ mod:2, id:'k' + CHECK.length, placa:v.placa, condutorId:v.condutorId || pick(COND).id, data:addDays(-(w * 7 + int(w === 0 ? 0 : 0, 6))),
       tipo:chance(.5) ? 'Saída' : 'Retorno', resultado:ckResultado(itens), itens, na, hora:`${String(int(5, 8)).padStart(2, '0')}:${pick(['00','15','30','45'])}`, comb:pick(COMB_NIV),
       notas:Object.fromEntries(itens.map(i => [i, pick(['Desgaste visível, precisa de troca.', 'Identificado na inspeção, aguardando oficina.', 'Funcionando de forma irregular.'])])) });
   }
@@ -1594,6 +1627,7 @@ function viewDashboard() {
       ${searchBox('cond', 'Nome, CPF ou matrícula', 'q-cond')}
       <div class="try">Experimente: ${COND.slice(0, 3).map(c => `<a href="#condutor-${c.id}">${c.matricula}</a>`).join('')}</div></div>
   </section>
+  ${avisosCard()}
   ${kpis}
   ${combSec(false)}
   <section class="grid">${(() => { const ativos = VEH.filter(v => v.status !== 'Inativo').map(v => ({ v, s:saudeVeic(v.placa).total })); const med = ativos.length ? Math.round(ativos.reduce((a, b) => a + b.s, 0) / ativos.length) : 0, t = tomScore(med);
@@ -1821,7 +1855,7 @@ const viewChecklists = () => listView({
   rows:() => [...CHECK].sort((a, b) => b.data - a.data), one:'checklist', many:'checklists',
   match:(c, f, q) => (!q || norm(c.placa + ' ' + condBy(c.condutorId).nome).includes(q)) && (f.resultado === 'Todos' || c.resultado === f.resultado) && (f.tipo === 'Todos' || c.tipo === f.tipo),
   cols:[{ h:'Data', f:c => fmt(c.data) }, { h:'Veículo', f:c => vLink(c.placa) }, { h:'Condutor', f:c => cLink(c.condutorId) }, { h:'Tipo', f:c => c.tipo },
-    { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(c.itens.join(', ')) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button> <button class="btn sm" data-act="reg-rm" data-t="CHECK" data-id="${c.id}">Excluir</button>` }],
+    { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(ckCurto(c.itens)) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button> <button class="btn sm" data-act="reg-rm" data-t="CHECK" data-id="${c.id}">Excluir</button>` }],
   go:c => '#veiculo-' + c.placa
 });
 
@@ -1943,7 +1977,7 @@ const multaCols = (comVeic, comCond) => [{ h:'Auto', f:m => `<b>${m.id}</b>` }, 
   ...(comCond ? [{ h:'Condutor', f:m => cLink(m.condutorId) }] : []), { h:'Infração', f:m => `${esc(m.infracao)}<small>${esc(m.local)}</small>` },
   { h:'Pontos', a:'r num', f:m => m.pontos }, { h:'Valor', a:'r num', f:m => brl(m.valor) }, { h:'Status', f:m => multaSel(m) }];
 const ckCols = (comVeic, comCond) => [{ h:'Data', f:c => fmt(c.data) }, ...(comVeic ? [{ h:'Veículo', f:c => vLink(c.placa) }] : []), ...(comCond ? [{ h:'Condutor', f:c => cLink(c.condutorId) }] : []),
-  { h:'Tipo', f:c => c.tipo }, { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(c.itens.join(', ')) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button>` }];
+  { h:'Tipo', f:c => c.tipo }, { h:'Resultado', f:c => sp(c.resultado) }, { h:'Itens com pendência', f:c => c.itens.length ? esc(ckCurto(c.itens)) : '<span style="color:var(--muted)">Nenhum</span>' }, { h:'Detalhe', f:c => `<button class="btn sm" data-act="ck-ver" data-id="${c.id}">Ver</button>` }];
 
 const ring = (pct, cor, tam, centro) => { const r = 34, len = +(2 * Math.PI * r).toFixed(1), off = +(len * (1 - Math.max(0, Math.min(100, pct)) / 100)).toFixed(1);
   return `<span class="ring" style="width:${tam}px;height:${tam}px"><svg viewBox="0 0 80 80" width="${tam}" height="${tam}"><circle class="trk" cx="40" cy="40" r="${r}" fill="none" stroke-width="8"/><circle class="prg" cx="40" cy="40" r="${r}" fill="none" stroke-width="8" stroke="${cor}" style="--len:${len};--off:${off}"/></svg><b>${centro}</b></span>`; };
@@ -1977,7 +2011,7 @@ function viewFichaVeiculo(placa) {
     ...ck.flatMap(c => (c.anexos || []).map(a => ({ n:ARQ[a] ? ARQ[a].name : 'foto', id:a, o:'Checklist · ' + fmt(c.data), d:c.data }))),
     ...oc.flatMap(o => (o.anexos || []).map(a => ({ n:ARQ[a] ? ARQ[a].name : 'anexo', id:a, o:'Ocorrência · ' + o.tipo, d:o.data })))].sort((a, b) => b.d - a.d);
   const tl = [...mu.map(m => ({ d:m.data, c:'var(--serious)', t:`Multa ${m.id}`, s:`${m.infracao} · ${brl(m.valor)} · ${m.status}` })),
-    ...ck.map(c => ({ d:c.data, c:c.resultado === 'Conforme' ? 'var(--ok)' : 'var(--warn)', t:`Checklist de ${c.tipo.toLowerCase()}`, s:`${c.resultado}${c.itens.length ? ': ' + c.itens.join(', ') : ''}` })),
+    ...ck.map(c => ({ d:c.data, c:c.resultado === 'Conforme' ? 'var(--ok)' : 'var(--warn)', t:`Checklist de ${c.tipo.toLowerCase()}`, s:`${c.resultado}${c.itens.length ? ': ' + ckCurto(c.itens) : ''}` })),
     ...mn.filter(m => m.status === 'Concluída').map(m => ({ d:m.data, c:'var(--s1)', t:`Manutenção ${m.tipo.toLowerCase()}`, s:`${m.desc} · ${brl(m.custo)}` })),
     ...oc.map(o => ({ d:o.data, c:'var(--crit)', t:`Ocorrência: ${o.tipo}`, s:o.desc }))].sort((a, b) => b.d - a.d).slice(0, 9);
 
@@ -2055,7 +2089,7 @@ function viewFichaCondutor(id) {
 
   const html = `<a class="back" href="#condutores">${ico('back')}Voltar para condutores</a>
   <section class="card"><div class="ficha-head"><span class="avatar lg">${initials(c.nome)}</span><div class="id"><h1>${esc(c.nome)}</h1><div>${sp(c.status)}</div></div>
-    <div class="actions">${expBtns('condutor-ficha', c.id)}<button class="btn" data-act="edit-cond" data-id="${c.id}">Editar cadastro</button><button class="btn primary" data-act="doc-add" data-dono="condutor" data-ref="${c.id}">${ico('plus')}Adicionar documento</button></div></div>
+    <div class="actions">${expBtns('condutor-ficha', c.id)} ${isAdmin() ? `<button class="btn" data-act="cond-acesso" data-id="${c.id}">${ico('user')}Acesso do condutor</button>` : ''}<button class="btn" data-act="edit-cond" data-id="${c.id}">Editar cadastro</button><button class="btn primary" data-act="doc-add" data-dono="condutor" data-ref="${c.id}">${ico('plus')}Adicionar documento</button></div></div>
     <dl class="meta"><div><dt>Matrícula</dt><dd>${c.matricula}</dd></div><div><dt>CPF</dt><dd class="num">${c.cpf}</dd></div><div><dt>Cargo</dt><dd>${esc(c.cargo)}</dd></div><div><dt>${c.cidade && !c.filial ? 'Cidade' : 'Filial'}</dt><dd>${esc(c.filial || c.cidade || '—')}</dd></div><div><dt>Centro de custo</dt><dd>${esc(c.cc || '—')}</dd></div>
     <div><dt>Veículo atual</dt><dd>${veic.length ? veic.map(v => vLink(v.placa)).join(' ') : '—'}</dd></div></dl></section>
   <section class="card health"><div>${ring(pts / 20 * 100, `var(--${pts >= 20 ? 'crit' : pts >= 14 ? 'warn' : 'ok'})`, 104, pts + '<small>de 20 pts</small>')}</div><div><h2>Pontuação da CNH</h2><p class="sub">Pontos nos últimos 12 meses. ${pts >= 20 ? 'Limite atingido: risco de suspensão.' : pts >= 14 ? 'Próximo do limite de 20 pontos.' : 'Dentro do limite.'}</p>
@@ -2106,6 +2140,7 @@ function decorarChips() { $$('#page .chip').forEach(c => { if (c.classList.conta
 function contar() { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; $$('#page .kpi strong,#page .chip strong').forEach(el => { const t = el.textContent.trim(); if (!/^\d{1,6}$/.test(t)) return; const n = +t; if (n < 2) return;
   const t0 = performance.now(), dur = 1100; el.textContent = '0'; const f = now => { const p = Math.min(1, (now - t0) / dur); el.textContent = String(Math.round(n * (1 - Math.pow(1 - p, 4)))); if (p < 1) requestAnimationFrame(f); else el.textContent = t; }; requestAnimationFrame(f); }); }
 function render() {
+  if (isCond()) { LIST = null; document.title = 'Meu veículo · Gestão de Frota'; $('#page').innerHTML = viewCondutorHome(); $('#page').className = 'still'; return; }
   if (fichaOculta()) { aplicarFilial('Todas'); drawFil(); toast('Filtro de filial removido para abrir este cadastro.'); }
   const h = (location.hash || '#dashboard').slice(1);
   let cur, out;
@@ -2245,11 +2280,11 @@ function modalChecklist(placa, tp, cond) {
   if (!VEH.length) { toast('Cadastre um veículo antes.'); return; } 
   const p = placa || VEH[0].placa; let idx = 0;
   const grupos = CHK_GRUPOS.map(g => { const ini = idx;
-    const linhas = g.itens.map(it => { const i = idx++; const cr = CHK_CRIT.has(it);
-      return `<div class="ck-row" data-i="${i}"><span class="nm">${esc(it)}${cr ? '<span class="crit-tag" title="Se não atender, o veículo não deve sair">Crítico</span>' : ''}</span><span class="seg"><label><input type="radio" name="it${i}" value="s" checked><span>Atende</span></label><label><input type="radio" name="it${i}" value="n"><span>Não atende</span></label><label><input type="radio" name="it${i}" value="na"><span>Não se aplica</span></label></span>
+    const linhas = g.itens.map(it => { const i = idx++; const cr = CHK_CRIT.has(it), na = it === CK_CARR;
+      return `<div class="ck-row" data-i="${i}"><span class="nm"><span>${esc(it)}${CK_DICA[it] ? `<small class="ck-dica">${esc(CK_DICA[it])}</small>` : ''}</span>${cr ? '<span class="crit-tag" title="Se não atender, o veículo não deve sair">Crítico</span>' : ''}</span><span class="seg"><label><input type="radio" name="it${i}" value="s"${na ? '' : ' checked'}><span>Atende</span></label><label><input type="radio" name="it${i}" value="n"><span>Não atende</span></label><label><input type="radio" name="it${i}" value="na"${na ? ' checked' : ''}><span>Não se aplica</span></label></span>${it === CK_FOTO ? '<div class="ck-foto"><input class="plain" name="fotoEtq" type="file" accept="image/*" aria-label="Foto da etiqueta de revisão"></div>' : ''}
         <div class="ck-note" hidden><input class="plain" name="nt${i}" placeholder="O que foi encontrado? (ex.: pneu dianteiro careca)"></div></div>`; }).join('');
     return `<div class="ck-grp"><div class="ck-grp-h"><span class="gi">${ico(g.ic)}</span><b>${esc(g.n)}</b><small>${g.itens.length} itens</small><button type="button" class="btn sm" data-act="ck-grp" data-a="${ini}" data-b="${idx - 1}">${ico('ok')}Tudo atende</button></div><div class="ck-list">${linhas}</div></div>`; }).join('');
-  openModal(`<h2>Novo checklist</h2><p class="sub" style="margin:-6px 0 4px">Inspeção do veículo antes da saída ou na volta. ${CHK_ITENS.length} itens em ${CHK_GRUPOS.length} grupos.</p><form data-form="checklist" novalidate><div class="form-grid">
+  openModal(`<h2>Novo checklist</h2><p class="sub" style="margin:-6px 0 4px">Inspeção do veículo antes da saída ou na volta. ${CHK_ITENS.length} itens.</p><form data-form="checklist" novalidate><div class="form-grid">
     <label class="field">Veículo<select id="f-veic" name="placa" data-autoc="1">${optV(p)}</select></label>
     <label class="field">Condutor<select id="f-cond" name="condutorId">${optC(cond || condDoVeiculo(p))}</select></label>
     <label class="field">Data<input class="plain" name="data" type="date" value="${iso(TODAY)}" max="${iso(TODAY)}"></label>
@@ -2263,31 +2298,32 @@ function modalChecklist(placa, tp, cond) {
     <div class="form-grid" style="margin-top:14px"><label class="field full">Observações gerais<textarea class="plain" name="obs" rows="2" placeholder="Obrigatório quando algum item não atender"></textarea></label>
     <label class="field full"><span id="f-fotos-l">Fotos (opcional)</span><input class="plain" name="fotos" type="file" accept="image/*,.pdf" multiple></label></div>
     ${acoesForm('Salvar checklist')}</form>`, true);
+  ckToggle();
 }
 function ckToggle() {
   const f = $('#modal-root form[data-form="checklist"]'); if (!f) return;
   let ok = 0, no = 0, na = 0, crit = [];
   CHK_ITENS.forEach((it, i) => { const v = f.elements['it' + i].value, row = f.querySelector(`.ck-row[data-i="${i}"]`); if (v === 'n') { no++; if (CHK_CRIT.has(it)) crit.push(it); } else if (v === 'na') na++; else ok++;
-    if (row) { row.classList.toggle('bad', v === 'n'); row.querySelector('.ck-note').hidden = v !== 'n'; } });
-  $('#f-fotos-l').textContent = no ? 'Fotos (obrigatório: há item que não atende)' : 'Fotos (opcional)'; $('#f-fotos-l').style.color = no ? 'var(--crit-fg)' : '';
+    if (row) { const ft = row.querySelector('.ck-foto'); if (ft) ft.hidden = v !== 's'; row.classList.toggle('bad', v === 'n'); row.querySelector('.ck-note').hidden = v !== 'n'; } });
+  $('#f-fotos-l').textContent = no ? 'Fotos do problema (obrigatório: há item que não atende)' : 'Outras fotos (opcional)'; $('#f-fotos-l').style.color = no ? 'var(--crit-fg)' : '';
   const live = $('#ck-live'), cls = crit.length ? 'crit' : no ? 'warn' : '';
   live.className = 'ck-live ' + cls;
-  live.innerHTML = `<span class="ck-i">${ico(crit.length ? 'x' : no ? 'tri' : 'ok')}</span><div><b>${crit.length ? 'Veículo não deve sair' : no ? 'Liberado com ressalvas' : 'Veículo liberado'}</b><small>${crit.length ? 'Item crítico com problema: ' + esc(crit.join(', ')) + '.' : no ? no + ' item(ns) precisam de correção, mas não são críticos.' : 'Nenhum item com problema.'}</small></div>`;
+  live.innerHTML = `<span class="ck-i">${ico(crit.length ? 'x' : no ? 'tri' : 'ok')}</span><div><b>${crit.length ? 'Veículo não deve sair' : no ? 'Liberado com ressalvas' : 'Veículo liberado'}</b><small>${crit.length ? 'Item crítico com problema: ' + esc(ckCurto(crit)) + '.' : no ? no + ' item(ns) precisam de correção, mas não são críticos.' : 'Nenhum item com problema.'}</small></div>`;
   const m = $('#ck-meter').children; m[0].style.flex = ok; m[1].style.flex = no; m[2].style.flex = na;
   const lg = $('#ck-legend').children; lg[0].textContent = ok + ' atendem'; lg[1].textContent = no + (no === 1 ? ' não atende' : ' não atendem'); lg[2].textContent = na + (na === 1 ? ' não se aplica' : ' não se aplicam');
 }
-function ckGrupo(a, b) { const f = $('#modal-root form[data-form="checklist"]'); if (!f) return; for (let i = a; i <= b; i++) { const r = f.querySelector(`input[name="it${i}"][value="s"]`); if (r) r.checked = true; } ckToggle(); }
+function ckGrupo(a, b) { const f = $('#modal-root form[data-form="checklist"]'); if (!f) return; for (let i = a; i <= b; i++) { if (CHK_ITENS[i] === CK_CARR) continue; const r = f.querySelector(`input[name="it${i}"][value="s"]`); if (r) r.checked = true; } ckToggle(); }
 function verChecklist(id) {
-  const k = CHECK.find(x => x.id === id); if (!k) return; const v = vehBy(k.placa), tot = CHK_ITENS.length, no = k.itens.length, na = (k.na || []).length, ok = tot - no - na;
+  const k = CHECK.find(x => x.id === id); if (!k) return; const v = vehBy(k.placa), tot = ckItens(k).length, no = k.itens.length, na = (k.na || []).length, ok = tot - no - na;
   const crit = k.itens.filter(i => CHK_CRIT.has(i)), tom = k.resultado === 'Reprovado' ? 'crit' : k.resultado === 'Conforme' ? '' : 'warn';
   openModal(`<h2>Checklist de ${k.tipo.toLowerCase()}</h2><p style="margin:-6px 0 12px;color:var(--ink-2)">${plate(k.placa, true)} ${esc(v.marca)} ${esc(v.modelo)}</p>
-    <div class="ck-live ${tom}"><span class="ck-i">${ico(tom === 'crit' ? 'x' : tom ? 'tri' : 'ok')}</span><div><b>${tom === 'crit' ? 'Veículo não deveria sair' : tom ? 'Liberado com ressalvas' : 'Veículo liberado'}</b><small>${crit.length ? 'Itens críticos: ' + esc(crit.join(', ')) + '.' : no ? no + ' item(ns) com problema.' : 'Todos os itens atendem.'}</small></div></div>
+    <div class="ck-live ${tom}"><span class="ck-i">${ico(tom === 'crit' ? 'x' : tom ? 'tri' : 'ok')}</span><div><b>${tom === 'crit' ? 'Veículo não deveria sair' : tom ? 'Liberado com ressalvas' : 'Veículo liberado'}</b><small>${crit.length ? 'Itens críticos: ' + esc(ckCurto(crit)) + '.' : no ? no + ' item(ns) com problema.' : 'Todos os itens atendem.'}</small></div></div>
     <div class="ck-meter"><i class="m-ok" style="flex:${ok}"></i><i class="m-no" style="flex:${no}"></i><i class="m-na" style="flex:${na}"></i></div>
     <div class="ck-legend"><span style="--c:var(--ok)">${ok} atendem</span><span style="--c:var(--crit)">${no} não atendem</span><span style="--c:#aab4c3">${na} não se aplicam</span></div>
     <div class="ck-sum"><div><small>Data e horário</small><b>${fmt(k.data)}${k.hora ? ' · ' + k.hora : ''}</b></div><div><small>Condutor</small><b>${esc(condBy(k.condutorId).nome)}</b></div><div><small>Quilometragem</small><b>${k.km ? num(k.km) + ' km' : '—'}</b></div><div><small>Combustível</small><b>${k.comb || '—'}</b></div><div><small>Resultado</small><b>${sp(k.resultado)}</b></div></div>
-    ${CHK_GRUPOS.map(g => `<div class="ck-view-grp"><h4><span class="gi">${ico(g.ic)}</span>${esc(g.n)}</h4><div class="ck-list">${g.itens.map(it => `<div class="ck-row${k.itens.includes(it) ? ' bad' : ''}"><span class="nm">${esc(it)}${CHK_CRIT.has(it) ? '<span class="crit-tag">Crítico</span>' : ''}${k.notas && k.notas[it] ? `<span class="ck-nota">${esc(k.notas[it])}</span>` : ''}</span>${k.itens.includes(it) ? pill('crit', 'Não atende') : (k.na || []).includes(it) ? pill('neutral', 'Não se aplica') : pill('ok', 'Atende')}</div>`).join('')}</div></div>`).join('')}
+    ${ckGrupos(k).map(g => `<div class="ck-view-grp"><h4><span class="gi">${ico(g.ic)}</span>${esc(g.n)}</h4><div class="ck-list">${g.itens.map(it => `<div class="ck-row${k.itens.includes(it) ? ' bad' : ''}"><span class="nm">${esc(it)}${CHK_CRIT.has(it) ? '<span class="crit-tag">Crítico</span>' : ''}${k.notas && k.notas[it] ? `<span class="ck-nota">${esc(k.notas[it])}</span>` : ''}${it === CK_FOTO && k.fotoEtq ? arqBtn(k.fotoEtq, ARQ[k.fotoEtq] && ARQ[k.fotoEtq].name, 'Ver foto') : ''}</span>${k.itens.includes(it) ? pill('crit', 'Não atende') : (k.na || []).includes(it) ? pill('neutral', 'Não se aplica') : pill('ok', 'Atende')}</div>`).join('')}</div></div>`).join('')}
     ${k.obs ? `<p style="margin-top:12px"><b>Observações:</b> ${esc(k.obs)}</p>` : ''}
-    ${(k.anexos || []).length ? `<p style="margin-top:12px"><b>Fotos:</b> ${(k.anexos).map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ')}</p>` : ''}
+    ${(k.anexos || []).filter(a => a !== k.fotoEtq).length ? `<p style="margin-top:12px"><b>Fotos:</b> ${(k.anexos).filter(a => a !== k.fotoEtq).map(a => arqBtn(a, ARQ[a] && ARQ[a].name)).join(' ')}</p>` : ''}
     <div class="modal-actions">${expBtns('ck-ficha', k.id, ['pdf'])}<button class="btn primary" data-act="close-modal">Fechar</button></div>`, true);
 }
 
@@ -2401,23 +2437,29 @@ function manToggle() { const s = $('#f-mst'); if (s) $('#f-conc').hidden = s.val
 /* ----- itens do orçamento (valor por item; o total é a soma) ----- */
 const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const vBR = n => n ? String(arred(n).toFixed(2)).replace('.', ',') : '';
-const itemLinha = it => { const q = it.qtd || 1, u = it.unit != null ? it.unit : (it.valor ? it.valor / q : 0);
-  return `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" aria-label="Item" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="q" inputmode="decimal" aria-label="Quantidade" placeholder="1" autocomplete="off" value="${it.desc || it.valor ? String(q).replace('.', ',') : ''}"><input class="plain num" data-it="v" inputmode="decimal" aria-label="Valor unitário" placeholder="0,00" autocomplete="off" value="${vBR(u)}"><span class="it-sub num">${brl(arred(q * u))}</span><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`; };
-const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(quantidade × valor unitário; o total é a soma)</small></span><div class="it-row it-head"><small>Item</small><small>Qtd.</small><small>Valor unit. (R$)</small><small>Subtotal</small><span></span></div><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><b>Valor final: <span class="it-total">R$ 0,00</span></b></div></div>`;
+const itemLinha = it => { const q = it.qtd || 1, u = it.unit != null ? it.unit : (it.valor ? it.valor / q : 0), ini = it.ini != null ? it.ini : u, ig = arred(ini) === arred(u);
+  return `<div class="it-row"><input class="plain" data-it="d" placeholder="Item, peça ou serviço" aria-label="Item" autocomplete="off" value="${esc(it.desc || '')}"><input class="plain num" data-it="q" inputmode="decimal" aria-label="Quantidade" placeholder="1" autocomplete="off" value="${it.desc || it.valor ? String(q).replace('.', ',') : ''}"><input class="plain num" data-it="i" inputmode="decimal" aria-label="Valor inicial unitário" placeholder="Inicial" autocomplete="off" value="${vBR(ini)}"><label class="it-ig" title="Marcado: o valor final é igual ao inicial. Desmarque para digitar o valor negociado."><input type="checkbox" data-it="ig" aria-label="Valor final igual ao inicial"${ig ? ' checked' : ''}><span>Igual</span></label><input class="plain num" data-it="v" inputmode="decimal" aria-label="Valor final unitário" placeholder="Final" autocomplete="off" value="${ig ? vBR(u) : vBR(u) || '0,00'}"${ig ? ' readonly tabindex="-1"' : ''}><span class="it-sub num"><span class="it-st">${brl(arred(q * u))}</span><small class="it-eco"></small></span><button type="button" class="btn sm" data-act="it-rm" aria-label="Remover item" title="Remover item">×</button></div>`; };
+const itensCampo = itens => `<div class="itens full"><span>Itens do orçamento <small>(se o valor final for igual ao inicial, deixe “Igual” marcado; se negociou, desmarque e digite)</small></span><div class="it-row it-head"><small>Item</small><small>Qtd.</small><small>Inicial unit. (R$)</small><small></small><small>Final unit. (R$)</small><small>Subtotal</small><span></span></div><div class="it-list">${(itens && itens.length ? itens : [{}]).map(itemLinha).join('')}</div><div class="it-foot"><button type="button" class="btn sm" data-act="it-add">${ico('plus')}Adicionar item</button><div class="it-tot"><span class="it-ini" hidden></span><b>Valor final: <span class="it-total">R$ 0,00</span></b><b class="eco-txt"></b></div></div></div>`;
 const itQtd = r => { const s = r.querySelector('[data-it=q]').value.trim(); return s ? numBR(s) : 1; };
-function itensSoma(box) { if (!box) return 0; let t = 0; box.querySelectorAll('.it-list .it-row').forEach(r => { const q = itQtd(r), v = numBR(r.querySelector('[data-it=v]').value), st = isFinite(q) && q > 0 && isFinite(v) && v > 0 ? arred(q * v) : 0; t += st; const el = r.querySelector('.it-sub'); if (el) el.textContent = brl(st); }); t = arred(t); const el = box.querySelector('.it-total'); if (el) el.textContent = brl(t); ecoDraw(box.closest('form'), t); return t; }
-function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-list .it-row')) { const d = r.querySelector('[data-it=d]').value.trim(), vs = r.querySelector('[data-it=v]').value.trim(), qs = r.querySelector('[data-it=q]').value.trim(); if (!d && !vs && !qs) continue;
-    const v = vs ? numBR(vs) : 0, q = qs ? numBR(qs) : 1, nm = d || 'sem nome';
-    if (!isFinite(q) || q <= 0) return { erro:'Quantidade inválida no item “' + nm + '”.' }; if (!isFinite(v) || v < 0) return { erro:'Valor inválido no item “' + nm + '”.' };
-    itens.push({ desc:d || 'Item', qtd:q, unit:arred(v), valor:arred(q * v) }); } return { itens, total:arred(itens.reduce((t, x) => t + x.valor, 0)) }; }
+const itIguala = r => { const ig = r.querySelector('[data-it=ig]').checked, v = r.querySelector('[data-it=v]'); if (ig) v.value = r.querySelector('[data-it=i]').value; v.readOnly = ig; v.tabIndex = ig ? -1 : 0; return ig; };
+function itensSoma(box) { if (!box) return 0; let t = 0, ti = 0, dif = false; box.querySelectorAll('.it-list .it-row').forEach(r => { const ig = itIguala(r), q = itQtd(r), n = k => { const x = numBR(r.querySelector('[data-it=' + k + ']').value); return isFinite(x) && x > 0 ? x : 0; }, ok = isFinite(q) && q > 0 ? q : 0, st = arred(ok * n('v')), si = ig || !r.querySelector('[data-it=i]').value.trim() ? st : arred(ok * n('i')), e = arred(si - st);
+    t += st; ti += si; if (e) dif = true; r.querySelector('.it-st').textContent = brl(st); const x = r.querySelector('.it-eco'); x.textContent = e ? (e > 0 ? '−' : '+') + brl(Math.abs(e)) : ''; x.classList.toggle('mais', e < 0); });
+  t = arred(t); ti = arred(ti); const f = box.closest('form'), leg = f && f.querySelector('[name=valorIni]'), lv = leg ? numBR(leg.value) : NaN; if (!dif && lv > 0 && t > 0) { ti = lv; dif = true; }
+  box.querySelector('.it-total').textContent = brl(t); const a = box.querySelector('.it-ini'), z = box.querySelector('.eco-txt'); a.hidden = !dif; a.textContent = 'Valor inicial: ' + brl(ti); z.textContent = dif ? ecoTxt(ti, t) : ''; z.classList.toggle('mais', t > ti); return t; }
+function itensLer(f) { const itens = []; for (const r of f.querySelectorAll('.it-list .it-row')) { const ig = itIguala(r), g = k => r.querySelector('[data-it=' + k + ']').value.trim(), d = g('d'), vs = g('v'), is = g('i'), qs = g('q'); if (!d && !vs && !is && !qs) continue;
+    if (!ig && is && !vs) return { erro:'Informe o valor final do item “' + (d || 'sem nome') + '”, ou marque “Igual”.' };
+    const v = vs ? numBR(vs) : 0, i = is ? numBR(is) : v, q = qs ? numBR(qs) : 1, nm = d || 'sem nome';
+    if (!isFinite(q) || q <= 0) return { erro:'Quantidade inválida no item “' + nm + '”.' }; if (!isFinite(v) || v < 0 || !isFinite(i) || i < 0) return { erro:'Valor inválido no item “' + nm + '”.' };
+    itens.push({ desc:d || 'Item', qtd:q, ini:arred(i), unit:arred(v), valor:arred(q * v) }); } const S = k => arred(itens.reduce((t, x) => t + k(x), 0)); return { itens, total:S(x => x.valor), ini:S(x => arred(x.qtd * x.ini)), dif:itens.some(x => x.ini !== x.unit) }; }
 const orcCampo = m => `<label class="field full">Orçamento (PDF ou foto)${m && m.orcId ? ` <small>atual: ${esc(m.orc)} · enviar outro substitui</small>` : ''}<input class="plain" name="orc" type="file" accept=".pdf,image/*"></label>`;
 const orcGuardar = (f, m) => { const a = registrarArquivos(filesOf(f, 'orc'), { placa:m.placa, cat:'Manutenções' }); if (a[0]) { m.orc = ARQ[a[0]].name; m.orcId = a[0]; } };
 const economia = m => m.valorIni ? arred(m.valorIni - (m.custo || 0)) : null, pctEco = m => m.valorIni ? Math.round(1000 * economia(m) / m.valorIni) / 10 : 0;
 const ecoTxt = (ini, fim) => { if (!ini) return ''; const e = arred(ini - fim), p = String(Math.round(1000 * Math.abs(e) / ini) / 10).replace('.', ','); return e > 0 ? `Economia de ${brl(e)} (${p}%)` : e < 0 ? `Final ${brl(-e)} acima do inicial (${p}%)` : 'Sem diferença entre inicial e final'; };
-const iniCampo = m => `<div class="neg full"><label class="field">Valor inicial, antes da negociação (R$)<input class="plain num" name="valorIni" inputmode="decimal" placeholder="Opcional" autocomplete="off" value="${m && m.valorIni ? vBR(m.valorIni) : ''}"></label><div class="neg-r"><small>O valor final é a soma dos itens abaixo</small><b class="eco-txt"></b></div></div>`;
-const iniLer = d => { const t = String(d.valorIni || '').trim(); if (!t) return { v:null }; const v = numBR(t); return isFinite(v) && v >= 0 ? { v:arred(v) || null } : { erro:'Valor inicial inválido.' }; };
-function ecoDraw(form, total) { const el = form && form.querySelector('.eco-txt'); if (!el) return; const v = numBR(form.querySelector('[name=valorIni]').value), t = isFinite(v) && v > 0 && total > 0 ? ecoTxt(v, total) : ''; el.textContent = t; el.classList.toggle('mais', /acima/.test(t)); }
+/* só para orçamentos lançados antes com um único valor inicial para o total */
+const iniCampo = m => m && m.valorIni && !(m.itens || []).some(x => x.ini != null && x.ini !== x.unit) ? `<label class="field full">Valor inicial do orçamento inteiro (R$) <small>lançado antes; se desmarcar “Igual” em algum item, vale o inicial dos itens</small><input class="plain num" name="valorIni" inputmode="decimal" autocomplete="off" value="${vBR(m.valorIni)}"></label>` : '';
+const iniLer = (d, it) => { if (it.dif) return { v:it.ini }; const t = String(d.valorIni || '').trim(); if (!t) return { v:null }; const v = numBR(t); return isFinite(v) && v >= 0 ? { v:arred(v) || null } : { erro:'Valor inicial inválido.' }; };
 document.addEventListener('input', e => { if (e.target.name === 'valorIni') itensSoma(e.target.form.querySelector('.itens')); });
+document.addEventListener('change', e => { if (!e.target.dataset || e.target.dataset.it !== 'ig') return; const r = e.target.closest('.it-row'); itensSoma(r.closest('.itens')); if (!e.target.checked) { const v = r.querySelector('[data-it=v]'); v.focus(); v.select(); } });
 const itensDe = m => m.itens && m.itens.length ? m.itens : (m.custo ? [{ desc:'Valor do orçamento', valor:m.custo }] : []);
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.it) itensSoma(e.target.closest('.itens')); });
 /* ----- observações (diário de movimentações de veículos e condutores) ----- */
@@ -2442,10 +2484,10 @@ function modalEditMan(id) { const m = MANUT.find(x => x.id === id); if (!m) retu
   itensSoma($('#modal-root .itens')); }
 /* visualização somente leitura: nenhum campo editável */
 function modalVerMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return; const its = itensDe(m), v = vehBy(m.placa);
-  const kv = (r, x) => `<div><dt>${r}</dt><dd>${x}</dd></div>`, qt = i => i.qtd || 1, un = i => i.unit != null ? i.unit : (i.valor || 0) / qt(i);
+  const dif = its.some(i => i.ini != null && i.ini !== i.unit), cs = dif ? 4 : 3, kv = (r, x) => `<div><dt>${r}</dt><dd>${x}</dd></div>`, qt = i => i.qtd || 1, un = i => i.unit != null ? i.unit : (i.valor || 0) / qt(i);
   openModal(`<h2>${esc(m.desc)}</h2><p style="margin:-6px 0 14px;color:var(--ink-2)">${esc(m.placa)}${v ? ' · ' + esc([v.marca, v.modelo].filter(Boolean).join(' ')) : ''}</p>
     <dl class="ver-kv">${kv('Oficina', esc(m.oficina || '—'))}${kv('Tipo', esc(m.tipo || '—'))}${kv(m.status === 'Concluída' ? 'Data realizada' : 'Data prevista', fmt(m.status === 'Concluída' ? m.data : m.prevista || m.data))}${kv('Km', num(m.km || 0))}${kv('Situação', sp(m.status))}</dl>
-    <div class="ver-tb"><table><thead><tr><th>Item</th><th class="r">Qtd.</th><th class="r">Valor unit.</th><th class="r">Subtotal</th></tr></thead><tbody>${its.length ? its.map(i => `<tr><td>${esc(i.desc)}</td><td class="r num">${String(qt(i)).replace('.', ',')}</td><td class="r num">${brl(un(i))}</td><td class="r num">${brl(i.valor || 0)}</td></tr>`).join('') : '<tr><td colspan="4">Nenhum item lançado.</td></tr>'}</tbody><tfoot>${m.valorIni ? `<tr class="leve-l"><td colspan="3">Valor inicial</td><td class="r num">${brl(m.valorIni)}</td></tr>` : ''}<tr><td colspan="3">${m.valorIni ? 'Valor final' : 'Total'}</td><td class="r num">${brl(m.custo)}</td></tr>${m.valorIni ? `<tr class="eco${economia(m) < 0 ? ' mais' : ''}"><td colspan="4" class="r">${ecoTxt(m.valorIni, m.custo)}</td></tr>` : ''}</tfoot></table></div>
+    <div class="ver-tb"><table><thead><tr><th>Item</th><th class="r">Qtd.</th>${dif ? '<th class="r">Inicial unit.</th><th class="r">Final unit.</th>' : '<th class="r">Valor unit.</th>'}<th class="r">Subtotal</th></tr></thead><tbody>${its.length ? its.map(i => `<tr><td>${esc(i.desc)}</td><td class="r num">${String(qt(i)).replace('.', ',')}</td>${dif ? `<td class="r num">${brl(i.ini != null ? i.ini : un(i))}</td>` : ''}<td class="r num">${brl(un(i))}</td><td class="r num">${brl(i.valor || 0)}</td></tr>`).join('') : '<tr><td colspan="4">Nenhum item lançado.</td></tr>'}</tbody><tfoot>${m.valorIni ? `<tr class="leve-l"><td colspan="${cs}">Valor inicial</td><td class="r num">${brl(m.valorIni)}</td></tr>` : ''}<tr><td colspan="${cs}">${m.valorIni ? 'Valor final' : 'Total'}</td><td class="r num">${brl(m.custo)}</td></tr>${m.valorIni ? `<tr class="eco${economia(m) < 0 ? ' mais' : ''}"><td colspan="${cs + 1}" class="r">${ecoTxt(m.valorIni, m.custo)}</td></tr>` : ''}</tfoot></table></div>
     ${m.obs ? `<div class="ver-obs"><b>Observação</b><p>${esc(m.obs).replace(/\n/g, '<br>')}</p></div>` : ''}
     <div class="modal-actions">${m.orcId ? arqBtn(m.orcId, m.orc, 'Abrir arquivo do orçamento') : ''}${m.nf ? arqBtn(m.nfId, m.nf, 'Abrir nota fiscal') : ''}<button type="button" class="btn primary" data-act="close-modal">Fechar</button></div>`, true); }
 function modalExcluirMan(id) { const m = MANUT.find(x => x.id === id); if (!m) return;
@@ -2857,6 +2899,9 @@ function salvarExtra(f, d) {
   const err = $('#f-err'), fm = f.dataset.form, hoje = new Date(TODAY);
   if (/^carr/.test(fm) && carrSubmit(f, d, err)) return true;
   if (fm === 'abast') return abSubmit(f, d, err);
+  if (fm === 'aviso') { const data = d.data ? paraDia(d.data) : null, ds = (d.desc || '').trim(), fs = filesOf(f, 'fotos'); if (!data || data > hoje) { err.textContent = 'Informe quando aconteceu (data não futura).'; return true; } if (!ds) { err.textContent = 'Conte o que aconteceu.'; return true; }
+    if (d.tipo === 'Multa recebida' && !fs.length) { err.textContent = 'Anexe a foto da multa ou notificação.'; return true; } if (fs.some(x => !/^image\/|^application\/pdf$/.test(x.type))) { err.textContent = 'Anexe só fotos ou PDF.'; return true; }
+    OCORR.unshift({ id:'o' + Date.now().toString(36) + Math.floor(Math.random() * 999), placa:d.placa, condutorId:COND[0].id, data, tipo:d.tipo, desc:ds, origem:'condutor', visto:false, anexos:registrarArquivos(fs, { placa:d.placa, cat:'Ocorrências' }) }); closeModal(); toast('Aviso registrado. Enviando…'); render(); dbAgendar(); return true; }
   if (/^obs-/.test(fm)) { const t = fm.slice(4), r = OBS_T[t] && OBS_T[t].ach(f.dataset.ref), tx = (d.texto || '').trim(); if (!r) return true;
     if (!tx) { err.textContent = 'Escreva a observação.'; return true; }
     (r.obsLog = r.obsLog || []).push({ id:'o' + Date.now().toString(36) + Math.floor(Math.random() * 999), data:new Date(), autor:AUTH.usuario ? AUTH.usuario.nome : 'Usuário', texto:tx.slice(0, 2000) });
@@ -2870,8 +2915,10 @@ function salvarExtra(f, d) {
     const itens = CHK_ITENS.filter((_, i) => d['it' + i] === 'n');
     if (itens.length && !(d.obs || '').trim() && !itens.every(it => (d['nt' + CHK_ITENS.indexOf(it)] || '').trim())) { err.textContent = 'Descreva o que não atende: preencha a nota de cada item ou as observações gerais.'; return true; }
     if (itens.length && !filesOf(f, 'fotos').length) { err.textContent = 'Anexe ao menos uma foto: há item que não atende.'; return true; }
-    const anexos = registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Checklists' });
-    CHECK.unshift({ id:'k' + nid(CHECK.length + HID.CHECK.length + 100 + ckSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo:d.tipo, resultado:ckResultado(itens), itens, na:CHK_ITENS.filter((_, i) => d['it' + i] === 'na'), notas:Object.fromEntries(itens.map(it => [it, (d['nt' + CHK_ITENS.indexOf(it)] || '').trim()]).filter(x => x[1])), hora:d.hora || '', comb:d.comb || '', km, obs:(d.obs || '').trim(), anexos });
+    if (d['it' + CHK_ITENS.indexOf(CK_FOTO)] === 's' && !filesOf(f, 'fotoEtq').length) { err.textContent = 'Item 1.11: anexe a foto da etiqueta de revisão, ou marque “Não atende” se o veículo não tiver a etiqueta.'; return true; }
+    const etq = d['it' + CHK_ITENS.indexOf(CK_FOTO)] === 's' ? registrarArquivos(filesOf(f, 'fotoEtq'), { placa:d.placa, cat:'Checklists' }) : [];
+    const anexos = [...etq, ...registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Checklists' })];
+    CHECK.unshift({ ...(isCond() ? { origem:'condutor', visto:false } : {}), mod:2, fotoEtq:etq[0] || null, id:'k' + nid(CHECK.length + HID.CHECK.length + 100 + ckSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo:d.tipo, resultado:ckResultado(itens), itens, na:CHK_ITENS.filter((_, i) => d['it' + i] === 'na'), notas:Object.fromEntries(itens.map(it => [it, (d['nt' + CHK_ITENS.indexOf(it)] || '').trim()]).filter(x => x[1])), hora:d.hora || '', comb:d.comb || '', km, obs:(d.obs || '').trim(), anexos });
     if (PEND_USO && PEND_USO.placa === d.placa && PEND_USO.tipo === d.tipo) { const u = USO.find(x => x.id === PEND_USO.id); if (u) u[d.tipo === 'Saída' ? 'ckSaida' : 'ckRet'] = CHECK[0].id; }
     subirKm(d.placa, km);
     let extra = '';
@@ -2952,7 +2999,7 @@ function salvarExtra(f, d) {
     if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
     if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
     if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
+    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d, it); if (vi.erro) { err.textContent = vi.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status, custo = it.total;
     MANUT.unshift({ id:'m' + nid(mSeq++), placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo, valorIni:vi.v, itens:it.itens, oficina:(d.oficina || '').trim() || OFICINAS[0], status:st, nf:null, obs:(d.obs || '').trim() }); orcGuardar(f, MANUT[0]);
@@ -2966,7 +3013,7 @@ function salvarExtra(f, d) {
     if (!(d.desc || '').trim()) { err.textContent = 'Informe o serviço.'; return true; }
     if (!prev) { err.textContent = 'Informe a data (dd/mm/aaaa).'; return true; }
     if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
+    if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d, it); if (vi.erro) { err.textContent = vi.erro; return true; }
     if (d.status === 'Concluída' && prev > hoje) { err.textContent = 'Para concluir, a data realizada não pode ser futura.'; return true; }
     const st = d.status === 'Agendada' && prev < hoje ? 'Atrasada' : d.status;
     Object.assign(m, { placa:d.placa, tipo:d.tipo, desc:d.desc.trim(), data:prev, prevista:prev, km, custo:it.total, valorIni:vi.v, itens:it.itens, oficina:(d.oficina || '').trim() || m.oficina || OFICINAS[0], status:st, obs:(d.obs || '').trim() }); orcGuardar(f, m);
@@ -2981,7 +3028,7 @@ function salvarExtra(f, d) {
       const data = d.data ? paraDia(d.data) : null, km = numBR(d.km), it = itensLer(f);
       if (!data || data > hoje) { err.textContent = 'Informe a data realizada (não futura).'; return true; }
       if (!isFinite(km) || km < 0) { err.textContent = 'Informe a quilometragem.'; return true; }
-      if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d); if (vi.erro) { err.textContent = vi.erro; return true; }
+      if (it.erro) { err.textContent = it.erro; return true; } const vi = iniLer(d, it); if (vi.erro) { err.textContent = vi.erro; return true; }
       const custo = it.total;
       const arq = registrarArquivos(filesOf(f, 'arq'), { placa:m.placa, cat:'Manutenções' });
       m.status = 'Concluída'; m.data = data; m.km = km; m.custo = custo; m.valorIni = vi.v; m.itens = it.itens; if (arq[0]) { m.nf = ARQ[arq[0]].name; m.nfId = arq[0]; } subirKm(m.placa, km);
@@ -3238,7 +3285,7 @@ const EXPS = {
           { t:'tab', ...tabX(MULTA_DEFS, rs, ['Auto', 'Data', 'Placa', 'Condutor', 'Infração', 'Pontos', 'Valor', 'Status']), total:['Total', '', '', '', '', somaBrl(rs, m => m.pontos), somaBrl(rs, m => m.valor), ''] }] } };
   },
   checklists() {
-    const rs = linhasFiltradas(), itens = []; rs.forEach(k => CHK_ITENS.forEach(it => itens.push({ k, it })));
+    const rs = linhasFiltradas(), itens = []; rs.forEach(k => ckItens(k).forEach(it => itens.push({ k, it })));
     const idef = [D('Data', 'data', 12, r => r.k.data), D('Placa', 'txt', 10, r => r.k.placa), D('Condutor', 'txt', 26, r => nomeCond(r.k.condutorId)), D('Tipo', 'txt', 9, r => r.k.tipo), D('Grupo', 'txt', 24, r => CHK_GRUPO_DE(r.it).n), D('Item', 'txt', 34, r => r.it), D('Crítico', 'txt', 8, r => CHK_CRIT.has(r.it) ? 'Sim' : 'Não'), D('Resposta', 'txt', 15, r => CK_RESP(r.k, r.it)), D('Observação do item', 'txt', 36, r => (r.k.notas && r.k.notas[r.it]) || '')];
     const pend = rs.filter(k => k.itens.length).length;
     return { arquivo:'checklists', xlsx:{ abas:[{ nome:'Checklists', ...tabX(CK_DEFS, rs) }, { nome:'Itens inspecionados', ...tabX(idef, itens) }] },
@@ -3308,7 +3355,7 @@ const EXPS = {
     const idef = [D('Grupo', 'txt', 22, it => CHK_GRUPO_DE(it).n), D('Item inspecionado', 'txt', 36, it => it), D('Resposta', 'txt', 14, it => CK_RESP(k, it)), D('Observação', 'txt', 30, it => (k.notas && k.notas[it]) || '')];
     return { arquivo:`checklist-${k.placa}-${iso(k.data)}`, pdf:{ titulo:`Checklist de ${k.tipo.toLowerCase()}`, sub:`${modeloV(v)} · ${k.placa}`, orient:'p', rodape:`Checklist ${k.placa} ${fmt(k.data)}`,
       blocos:[{ t:'kv', cols:3, itens:[['Data', fmt(k.data)], ['Veículo', `${k.placa} · ${modeloV(v)}`], ['Condutor', c.nome], ['Tipo', k.tipo], ['Quilometragem', k.km ? num(k.km) + ' km' : '—'], ['Horário', k.hora || '—'], ['Combustível', k.comb || '—'], ['Resultado', k.resultado]] },
-        { t:'tab', ...tabX(idef, CHK_ITENS) }, { t:'txt', titulo:'Observações', texto:k.obs || 'Sem observações.' }, { t:'ass', rot:['Condutor', 'Responsável pela frota'] }] } };
+        { t:'tab', ...tabX(idef, ckItens(k)) }, { t:'txt', titulo:'Observações', texto:k.obs || 'Sem observações.' }, { t:'ass', rot:['Condutor', 'Responsável pela frota'] }] } };
   },
   'dash'() {
     const al = alertasAtivos(), mp = MULTAS.filter(m => m.status === 'Pendente'), manP = MANUT.filter(m => m.status !== 'Concluída');
@@ -3362,6 +3409,11 @@ document.addEventListener('click', e => {
     else if (k === 'multa-novo') modalMulta(a.dataset.placa);
     else if (k === 'man-novo') modalManutencao(a.dataset.placa);
     else if (k === 'man-upd') modalAtualizarMan(a.dataset.id);
+    else if (k === 'cond-acesso') { if (!AUTH.real) { toast('Os acessos funcionam com o banco conectado.'); } else (USR.lista ? Promise.resolve() : dbChamar('usuarios', { op:'listar' }).then(j => { USR.lista = j.usuarios; })).then(() => { const u = USR.lista.find(x => x.perfil === 'condutor' && x.condutorId === a.dataset.id); modalUsuario(u ? u.id : '', u ? '' : a.dataset.id); }).catch(e => toast(e.message)); }
+    else if (k === 'aviso-novo') modalAviso(a.dataset.placa, a.dataset.tipo);
+    else if (k === 'cond-reenviar') { condNovos().forEach(([, x]) => { delete x.__erro; (x.anexos || []).forEach(i => { const q = ARQ[i]; if (q && !q.driveId && !q.enviando && q.__f) dbEnviarArquivo(i, q.__f, q.__ctx); }); }); dbSalvar(); }
+    else if (k === 'av-ver') { const o = OCORR.find(x => x.id === a.dataset.id); if (o) openModal(`<h2>${esc(o.tipo)}</h2><p style="margin:-6px 0 12px;color:var(--ink-2)">${esc(o.placa)} · ${esc(condBy(o.condutorId).nome)} · ${fmt(o.data)}</p><p>${esc(o.desc).replace(/\n/g, '<br>')}</p>${(o.anexos || []).length ? `<p>${o.anexos.map(i => arqBtn(i, ARQ[i] && ARQ[i].name, 'Ver anexo')).join(' ')}</p>` : ''}<div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`); }
+    else if (k === 'av-visto') { const o = (a.dataset.t === 'CHECK' ? CHECK : OCORR).find(x => x.id === a.dataset.id); if (o) { o.visto = true; toast('Marcado como visto.'); rerenderKeepScroll(); } }
     else if (k === 'man-ver') modalVerMan(a.dataset.id);
     else if (/^(ab-|fil-org)/.test(k)) combAcao(k, a);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
@@ -3375,7 +3427,7 @@ document.addEventListener('click', e => {
     else if (k === 'reg-rm-ok') { const L = { MULTAS, CHECK, OCORR }[a.dataset.t], i = L ? L.findIndex(x => String(x.id) === a.dataset.id) : -1; if (i >= 0) { L.splice(i, 1); closeModal(); toast('Registro excluído.'); render(); } }
     else if (k === 'man-rm-ok') { const i = MANUT.findIndex(x => x.id === a.dataset.id); if (i >= 0) { const m = MANUT[i]; MANUT.splice(i, 1); const v = vehBy(m.placa); if (v && v.status === 'Em manutenção' && !MANUT.some(x => x.placa === m.placa && x.status === 'Em andamento')) v.status = 'Ativo'; closeModal(); toast('Manutenção excluída.'); render(); } }
     else if (k === 'it-add') { const l = a.closest('.itens').querySelector('.it-list'); l.insertAdjacentHTML('beforeend', itemLinha({})); const n = l.lastElementChild.querySelector('input'); if (n) n.focus(); }
-    else if (k === 'it-rm') { const b = a.closest('.itens'), l = b.querySelector('.it-list'); if (l.children.length > 1) a.closest('.it-row').remove(); else a.closest('.it-row').querySelectorAll('input').forEach(i => i.value = ''); itensSoma(b); }
+    else if (k === 'it-rm') { const b = a.closest('.itens'), l = b.querySelector('.it-list'); if (l.children.length > 1) a.closest('.it-row').remove(); else a.closest('.it-row').querySelectorAll('input').forEach(i => { if (i.type === 'checkbox') i.checked = true; else i.value = ''; }); itensSoma(b); }
     else if (k === 'oc-novo') modalOcorrencia(a.dataset.placa);
     else if (k === 'edit-veic') modalEditVeiculo(a.dataset.placa);
     else if (k === 'edit-cond') modalEditCondutor(a.dataset.id);
@@ -3688,11 +3740,12 @@ const TODAS_FILIAIS = FILIAIS.slice();
 const AUTH = { real:false, demo:false, usuario:null, token:'', lembrar:true, expirou:false, idAnterior:null };
 const DB = { pronto:false, estado:'local', versoes:{}, hash:{}, timer:null, salvando:false, envios:0, msg:'', avisouArq:false, poll:null, seed:null, saindo:false };
 const nid = n => AUTH.real ? Date.now().toString(36).slice(-6) + n : n;
-const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta' };
-const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, abastecimentos, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.' };
-const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'ABAST', 'KMDIA'], operador:['CHECK', 'OCORR', 'USO', 'ARQ', 'ABAST'], consulta:[] };
-const ACT_TAB = { 'ab-novo':'ABAST', 'ab-edit':'ABAST', 'ab-rm':'ABAST', 'ab-rm-ok':'ABAST', 'ab-import':'KMDIA', 'ab-import-ok':'KMDIA', 'fil-org':'VEH', 'fil-org-ok':'VEH', 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
-const FORM_TAB = { abast:'ABAST', 'obs-VEH':'VEH', 'obs-COND':'COND', 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
+const PERFIL_NOME = { admin:'Administrador', gestor:'Gestor', operador:'Operador', consulta:'Consulta', condutor:'Condutor' };
+const PERFIL_DESC = { admin:'Acesso total, inclusive usuários, configurações e banco de dados.', gestor:'Cadastra e altera veículos, condutores, documentos, multas, manutenções, checklists, ocorrências e uso.', operador:'Registra uso da frota, abastecimentos, checklists e ocorrências. Só consulta o restante.', consulta:'Somente leitura.', condutor:'Tela própria no celular: faz checklist, vê os documentos do veículo que está no nome dele e avisa incidentes e multas. Não vê dados de mais ninguém.' };
+const PERFIL_ESCRITA = { admin:DBT.slice(), gestor:['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'ABAST', 'KMDIA'], operador:['CHECK', 'OCORR', 'USO', 'ARQ', 'ABAST'], consulta:[], condutor:['CHECK', 'OCORR', 'ARQ'] };
+const isCond = () => !!AUTH.usuario && AUTH.usuario.perfil === 'condutor';
+const ACT_TAB = { 'av-visto':'OCORR', 'ab-novo':'ABAST', 'ab-edit':'ABAST', 'ab-rm':'ABAST', 'ab-rm-ok':'ABAST', 'ab-import':'KMDIA', 'ab-import-ok':'KMDIA', 'fil-org':'VEH', 'fil-org-ok':'VEH', 'man-edit':'MANUT', 'man-rm':'MANUT', 'man-rm-ok':'MANUT', 'carr-novo':'CARR', 'carr-edit':'CARR', 'carr-rm':'CARR', 'carr-rm-ok':'CARR', 'carr-manut':'CARR', 'carr-manut-ok':'CARR', 'carr-manut-feita':'CARR', 'carr-manut-rm':'CARR', 'import-cond':'COND', 'import-cond-ok':'COND', 'import-veic':'VEH', 'import-ok':'VEH', 'novo-veiculo':'VEH', 'edit-veic':'VEH', 'novo-condutor':'COND', 'edit-cond':'COND', 'doc-add':'DOCS', 'doc-rm':'DOCS', 'lote-doc':'DOCS', 'lote-ok':'DOCS', 'limpa-doc':'DOCS', 'limpa-ok':'DOCS', 'cond-rm':'COND', 'cond-rm-ok':'COND', 'doc-rm-ok':'DOCS', 'multa-novo':'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', 'man-novo':'MANUT', 'man-upd':'MANUT', 'ck-novo':'CHECK', 'oc-novo':'OCORR', 'uso-saida':'USO', 'uso-ret':'USO', 'uso-ck':'CHECK', 'rodar':'LOG' };
+const FORM_TAB = { aviso:'OCORR', abast:'ABAST', 'obs-VEH':'VEH', 'obs-COND':'COND', 'man-edit':'MANUT', carr:'CARR', 'carr-edit':'CARR', 'carr-manut':'CARR', veiculo:'VEH', 'veiculo-edit':'VEH', condutor:'COND', 'cond-edit':'COND', documento:'DOCS', multa:'MULTAS', 'multa-ger':'MULTAS', 'multa-pago':'MULTAS', manutencao:'MANUT', 'man-upd':'MANUT', checklist:'CHECK', ocorrencia:'OCORR', 'uso-saida':'USO', 'uso-ret':'USO' };
 const isAdmin = () => !!AUTH.usuario && AUTH.usuario.perfil === 'admin';
 const podeEscrever = t => { const p = AUTH.usuario ? AUTH.usuario.perfil : 'consulta'; return (PERFIL_ESCRITA[p] || []).includes(t); };
 const sessGet = () => { try { return sessionStorage.getItem('ug-sessao') || localStorage.getItem('ug-sessao') || ''; } catch (_) { return ''; } };
@@ -3756,7 +3809,7 @@ function authEntrar() {
 }
 function authPerfil() {
   const u = AUTH.usuario; if (!u) return; document.body.dataset.perfil = u.perfil;
-  const ok = u.filiais.includes('*') ? TODAS_FILIAIS.slice() : TODAS_FILIAIS.filter(f => u.filiais.includes(f)); ok.push(...u.filiais.filter(f => f !== '*' && !TODAS_FILIAIS.includes(f))); FILIAIS.length = 0; FILIAIS.push(...ok);
+  const ok = u.filiais.includes('*') ? TODAS_FILIAIS.slice() : TODAS_FILIAIS.filter(f => u.filiais.includes(f)); ok.push(...u.filiais.filter(f => f !== '*' && !TODAS_FILIAIS.includes(f))); if (u.perfil === 'condutor') ok.push(...TODAS_FILIAIS.filter(f => !ok.includes(f))); FILIAIS.length = 0; FILIAIS.push(...ok);
   let st = $('#perm-css'); if (!st) { st = document.createElement('style'); st.id = 'perm-css'; document.head.appendChild(st); }
   st.textContent = Object.keys(ACT_TAB).filter(a => !podeEscrever(ACT_TAB[a])).map(a => `[data-act="${a}"]`).join(',') + '{display:none!important}';
   const ini = u.nome.trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase() || 'U';
@@ -3772,13 +3825,36 @@ function modalConta() { const u = AUTH.usuario || {}, fil = (u.filiais || []).in
     <div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-act="close-modal">Fechar</button><button type="button" class="btn danger" data-act="sair">Sair do sistema</button><button class="btn primary" type="submit">Alterar senha</button></div></form>`}${AUTH.demo ? '<div class="modal-actions"><button class="btn" data-act="close-modal">Fechar</button></div>' : ''}`); }
 const contaCard = () => `<section class="card aparencia"><h2>Minha conta</h2><p class="sub" style="margin:2px 0 8px">${esc(AUTH.usuario ? AUTH.usuario.nome : '')} · ${esc(PERFIL_NOME[AUTH.usuario ? AUTH.usuario.perfil : ''] || '')}. As configurações de alertas e do banco de dados são do administrador.</p><button class="btn" data-act="conta">Alterar senha ou sair</button></section>`;
 
+/* ----- tela do condutor ----- */
+const AVISO_T = ['Problema no veículo', 'Colisão ou acidente', 'Multa recebida', 'Pneu furado ou avariado', 'Furto ou roubo', 'Outro'];
+function modalAviso(placa, tipo) { if (!VEH.length) return; const multa = tipo === 'Multa recebida';
+  openModal(`<h2>${multa ? 'Avisar multa recebida' : 'Avisar um problema'}</h2>${/Colis/.test(tipo || '') ? '' : multa ? '' : '<div class="aviso">Em acidente com vítima, ligue primeiro para o 192 (SAMU) ou 193 (Bombeiros).</div>'}<form data-form="aviso" novalidate><div class="form-grid"><label class="field">Veículo<select name="placa">${optV(placa || VEH[0].placa)}</select></label><label class="field">O que aconteceu<select name="tipo">${optL(AVISO_T, tipo || AVISO_T[0])}</select></label>
+    <label class="field full">Quando<input class="plain" name="data" type="date" value="${iso(TODAY)}" max="${iso(TODAY)}"></label><label class="field full">Conte com detalhes<textarea class="plain" name="desc" rows="4" placeholder="${multa ? 'Ex.: chegou pelo correio, excesso de velocidade na Dutra' : 'Ex.: luz do freio acendeu no painel, perto de Jacareí'}"></textarea></label><label class="field full">Fotos ou PDF${multa ? '' : ' (opcional)'}<input class="plain" name="fotos" type="file" accept="image/*,.pdf" multiple></label></div>${acoesForm('Enviar aviso')}</form>`); }
+function viewCondutorHome() { const c = COND[0], nm = esc((AUTH.usuario.nome || '').split(' ')[0]), sair = '<button class="btn" data-act="conta">Minha conta</button>';
+  if (AUTH.real && !DB.pronto) return `<div class="ch"><h1>Olá, ${nm}</h1><div class="card"><p>${DB.estado === 'erro' ? 'Sem conexão. Tentando de novo…' : 'Carregando…'}</p></div></div>`;
+  if (!c || !VEH.length) return `<div class="ch"><h1>Olá, ${nm}</h1><div class="card"><h2>Nenhum veículo no seu nome</h2><p>Fale com o responsável pela frota para ele vincular o seu veículo. Depois, abra esta página de novo.</p><div class="modal-actions" style="justify-content:flex-start">${sair}</div></div></div>`;
+  const pend = condNovos(), mal = pend.some(([, x]) => x.__erro || (x.anexos || []).some(a => ARQ[a] && !ARQ[a].driveId && !ARQ[a].enviando)), docL = d => { const n = d.venc ? nivel(diffDays(d.venc), d.tipo) : null; return `<div class="ch-l"><div><b>${esc(d.tipo)}</b><small>${d.venc ? 'Vence em ' + fmt(d.venc) : 'Sem vencimento'}</small></div>${n ? pill(n.cls, n.cls === 'ok' ? 'Em dia' : n.short) : ''}${d.arqId && !d.semArquivo ? arqBtn(d.arqId, d.arquivo, 'Abrir') : '<small>sem arquivo</small>'}</div>`; };
+  const docs = (t, r) => { const l = DOCS.filter(d => d.dono === t && d.ref === r); return l.length ? l.map(docL).join('') : '<p class="sub">Nenhum documento cadastrado.</p>'; }, env = x => !DB.srv || DB.srv.has(x.id) ? '' : x.__erro ? pill('crit', 'Não enviado') : pill('warn', 'Enviando');
+  const ck = [...CHECK].sort((a, b) => b.data - a.data), av = [...OCORR].sort((a, b) => b.data - a.data), mu = [...MULTAS].sort((a, b) => b.data - a.data), hoje = p => ck.some(k => k.placa === p && iso(k.data) === iso(TODAY));
+  return `<div class="ch"><h1>Olá, ${nm}</h1>${pend.length ? `<div class="aviso">${mal ? `Há ${pend.length} registro(s) que ainda não chegou(aram) à frota${pend.find(([, x]) => x.__erro) ? ': ' + esc(pend.find(([, x]) => x.__erro)[1].__erro) : '.'} <button class="btn sm" data-act="cond-reenviar">Tentar de novo</button>` : 'Enviando para a frota. Não feche esta página.'}</div>` : ''}
+    ${VEH.map(v => `<section class="card"><div class="ch-v">${plate(v.placa)}<div><b>${esc(v.marca)} ${esc(v.modelo)}</b><small>${num(v.km)} km${hoje(v.placa) ? ' · checklist de hoje feito' : ''}</small></div></div>
+      <div class="ch-b"><button class="btn primary" data-act="ck-novo" data-placa="${esc(v.placa)}">${ico('check')}Fazer checklist</button><button class="btn" data-act="aviso-novo" data-placa="${esc(v.placa)}">${ico('tri')}Avisar problema</button><button class="btn" data-act="aviso-novo" data-tipo="Multa recebida" data-placa="${esc(v.placa)}">${ico('fine')}Avisar multa</button></div>
+      <h2>Documentos do veículo</h2>${docs('veiculo', v.placa)}</section>`).join('')}
+    <section class="card"><h2>Meus documentos</h2>${temData(c.cnhVenc) ? `<p class="sub">CNH categoria ${esc(c.cnhCat || '—')}, validade ${fmt(c.cnhVenc)}</p>` : ''}${docs('condutor', c.id)}</section>
+    <section class="card"><h2>Minhas multas</h2>${mu.length ? mu.map(m => `<div class="ch-l"><div><b>${esc(m.infracao)}</b><small>${fmt(m.data)} · ${esc(m.placa)} · ${brl(m.valor)}</small></div>${sp(m.status)}</div>`).join('') : '<p class="sub">Nenhuma multa registrada.</p>'}</section>
+    <section class="card"><h2>Meus avisos</h2>${av.length ? av.slice(0, 10).map(o => `<div class="ch-l"><div><b>${esc(o.tipo)}</b><small>${fmt(o.data)} · ${esc(o.placa)} · ${esc(o.desc.slice(0, 80))}</small></div>${env(o) || (o.origem === 'condutor' ? pill(o.visto ? 'ok' : 'neutral', o.visto ? 'Visto pela frota' : 'Enviado') : '')}<button class="btn sm" data-act="av-ver" data-id="${esc(o.id)}">Ver</button></div>`).join('') : '<p class="sub">Nenhum aviso enviado.</p>'}</section>
+    <section class="card"><h2>Meus checklists</h2>${ck.length ? ck.slice(0, 10).map(k => `<div class="ch-l"><div><b>${fmt(k.data)}${k.hora ? ' · ' + esc(k.hora) : ''}</b><small>${esc(k.tipo)} · ${esc(k.placa)}</small></div>${env(k) || sp(k.resultado)}<button class="btn sm" data-act="ck-ver" data-id="${esc(k.id)}">Ver</button></div>`).join('') : '<p class="sub">Nenhum checklist feito ainda.</p>'}</section>
+    <p>${sair}</p></div>`; }
+/* na página inicial da gestão: o que os condutores mandaram e ninguém viu */
+function avisosCard() { const l = [...OCORR.filter(o => o.origem === 'condutor' && !o.visto).map(o => ({ t:'OCORR', o, a:o.tipo, d:o.desc })), ...CHECK.filter(k => k.origem === 'condutor' && !k.visto && k.resultado !== 'Conforme').map(o => ({ t:'CHECK', o, a:'Checklist: ' + o.resultado, d:ckCurto(o.itens) }))].sort((a, b) => b.o.data - a.o.data); if (!l.length) return '';
+  return `<section class="card" style="margin-bottom:18px"><h2>Avisos dos condutores</h2><p class="sub" style="margin:2px 0 10px">${l.length} aguardando a frota ver</p>${l.slice(0, 12).map(({ t, o, a, d }) => `<div class="ch-l"><div><b>${esc(a)}</b><small>${fmt(o.data)} · ${esc(o.placa)} · ${esc(condBy(o.condutorId).nome)} · ${esc(d.slice(0, 120))}</small></div><button class="btn sm" data-act="${t === 'CHECK' ? 'ck-ver' : 'av-ver'}" data-id="${esc(o.id)}">Ver</button><button class="btn sm" data-act="av-visto" data-t="${t}" data-id="${esc(o.id)}">Marcar visto</button></div>`).join('')}</section>`; }
 /* usuários (somente administrador) */
 let USR = { lista:null, aud:null, erro:'' };
 function usrCarregar() { dbChamar('usuarios', { op:'listar' }).then(j => { USR.lista = j.usuarios; USR.erro = ''; }).catch(e => { USR.lista = []; USR.erro = e.message; }).then(() => { if (location.hash === '#usuarios') rerenderKeepScroll(); }); }
 function viewUsuarios() {
   if (USR.lista === null && AUTH.real) usrCarregar();
   const cols = [{ h:'Usuário', f:u => `<b>${esc(u.nome)}</b><small>${esc(u.email)}</small>` }, { h:'Perfil', f:u => pill('neutral', PERFIL_NOME[u.perfil] || u.perfil) },
-    { h:'Filiais', f:u => esc(u.filiais.includes('*') ? 'Todas' : u.filiais.join(', ')) },
+    { h:'Filiais ou veículo', f:u => u.perfil === 'condutor' ? esc((VEH.filter(v => v.condutorId === u.condutorId).map(v => v.placa).join(', ')) || 'Sem veículo no nome') : esc(u.filiais.includes('*') ? 'Todas' : u.filiais.join(', ')) },
     { h:'Situação', f:u => !u.ativo ? pill('crit', 'Desativado') : u.trocarSenha ? pill('warn', 'Aguardando 1º acesso') : pill('ok', 'Ativo') },
     { h:'Último acesso', f:u => u.ultimoLogin ? esc(new Date(u.ultimoLogin).toLocaleString('pt-BR')) : '<span style="color:var(--muted)">nunca</span>' },
     { h:'Ações', f:u => `<button class="btn sm" data-act="usr-edit" data-id="${esc(u.id)}">Editar</button> <button class="btn sm" data-act="usr-reset" data-id="${esc(u.id)}">Redefinir senha</button>` }];
@@ -3791,17 +3867,20 @@ function viewUsuarios() {
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Auditoria recente</h2><button class="btn sm" data-act="usr-aud">Carregar registros</button></div><div style="margin-top:10px">${aud}</div></div>`;
   return { html };
 }
-function modalUsuario(id) { const u = id ? USR.lista.find(x => x.id === id) : null, todas = !!u && u.filiais.includes('*');
-  openModal(`<h2>${u ? 'Editar usuário' : 'Novo usuário'}</h2><form data-lf="usuario" data-id="${esc(id || '')}"><div class="form-grid">
+const senhaCampo = troca => `<div class="form-grid" style="margin-top:12px"><label class="field full">Senha<input class="plain" name="senha" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="8" maxlength="60" placeholder="Mínimo de 8 caracteres, com letras e números"><small>Deixe em branco para o sistema gerar uma.</small></label><label class="lg-chk full"><input type="checkbox" name="trocar"${troca ? ' checked' : ''}> Pedir para a pessoa trocar a senha no primeiro acesso</label></div>`;
+function modalUsuario(id, cid) { const u = id ? USR.lista.find(x => x.id === id) : cid ? { nome:condBy(cid).nome, email:/@/.test(condBy(cid).email || '') ? condBy(cid).email : '', perfil:'condutor', filiais:[], ativo:true, condutorId:cid, novo:true } : null, ed = !!id, todas = !!u && u.filiais.includes('*');
+  openModal(`<h2>${ed ? 'Editar usuário' : cid ? 'Acesso do condutor' : 'Novo usuário'}</h2><form data-lf="usuario" data-id="${esc(id || '')}"><div class="form-grid">
     <label class="field full">Nome<input class="plain" name="nome" required maxlength="80" value="${esc(u ? u.nome : '')}"></label>
     <label class="field full">E-mail (é o login)<input class="plain" name="email" type="email" required value="${esc(u ? u.email : '')}" autocomplete="off"></label>
     <label class="field">Perfil<select name="perfil">${Object.keys(PERFIL_NOME).map(k => `<option value="${k}"${u && u.perfil === k ? ' selected' : k === 'consulta' && !u ? ' selected' : ''}>${PERFIL_NOME[k]}</option>`).join('')}</select></label>
-    ${u ? `<label class="field">Situação<select name="ativo"><option value="1"${u.ativo ? ' selected' : ''}>Ativo</option><option value="0"${u.ativo ? '' : ' selected'}>Desativado</option></select></label>` : '<span></span>'}
-    <div class="field full"><span>Filiais com acesso</span><div class="chk-grid"><label class="lg-chk"><input type="checkbox" name="todas"${todas || !u ? '' : ''}${todas ? ' checked' : ''}> Todas as filiais</label>${TODAS_FILIAIS.map(f => `<label class="lg-chk"><input type="checkbox" name="fil" value="${esc(f)}"${u && !todas && u.filiais.includes(f) ? ' checked' : ''}> ${esc(f)}</label>`).join('')}</div></div></div>
-    <p class="sub" id="usr-desc">${esc(PERFIL_DESC[u ? u.perfil : 'consulta'])}</p><div class="err" id="f-err" role="alert"></div>
-    <div class="modal-actions">${u && AUTH.usuario && u.id !== AUTH.usuario.id ? `<button type="button" class="btn danger mr-auto" data-act="usr-rm" data-id="${esc(u.id)}">Remover usuário</button>` : ''}<button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${u ? 'Salvar' : 'Criar usuário'}</button></div></form>`); }
-function modalSenhaProv(nome, email, senha, titulo) { openModal(`<h2>${esc(titulo)}</h2><p>Repasse estes dados a <b>${esc(nome)}</b> por um canal seguro. A senha provisória <b>não será mostrada de novo</b> e precisa ser trocada no primeiro acesso.</p>
-  <div class="list"><div class="row"><div class="grow"><small>Login</small><span class="t">${esc(email)}</span></div></div><div class="row"><div class="grow"><small>Senha provisória</small><span class="t" style="font-family:monospace;font-size:17px;letter-spacing:.04em" id="senha-prov">${esc(senha)}</span></div><button class="btn sm" data-act="senha-copiar" data-v="${esc(senha)}">Copiar</button></div></div>
+    ${ed ? `<label class="field">Situação<select name="ativo"><option value="1"${u.ativo ? ' selected' : ''}>Ativo</option><option value="0"${u.ativo ? '' : ' selected'}>Desativado</option></select></label>` : '<span></span>'}
+    <label class="field full" id="usr-cond">Condutor deste acesso<select name="condutorId"><option value="">— escolher —</option>${optC(u ? u.condutorId || '' : '')}</select><small id="usr-veic"></small></label><div class="field full" id="usr-fil"><span>Filiais com acesso</span><div class="chk-grid"><label class="lg-chk"><input type="checkbox" name="todas"${todas || !u ? '' : ''}${todas ? ' checked' : ''}> Todas as filiais</label>${TODAS_FILIAIS.map(f => `<label class="lg-chk"><input type="checkbox" name="fil" value="${esc(f)}"${u && !todas && u.filiais.includes(f) ? ' checked' : ''}> ${esc(f)}</label>`).join('')}</div></div></div>
+    ${ed ? '' : senhaCampo(!cid)}<p class="sub" id="usr-desc">${esc(PERFIL_DESC[u ? u.perfil : 'consulta'])}</p><div class="err" id="f-err" role="alert"></div>
+    <div class="modal-actions">${ed && AUTH.usuario && u.id !== AUTH.usuario.id ? `<button type="button" class="btn danger mr-auto" data-act="usr-rm" data-id="${esc(u.id)}">Remover usuário</button>` : ''}<button type="button" class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" type="submit">${ed ? 'Salvar' : cid ? 'Criar acesso' : 'Criar usuário'}</button></div></form>`); usrPerfil(); }
+function usrPerfil() { const f = $('#modal-root form[data-lf=usuario]'); if (!f) return; const c = f.elements.perfil.value === 'condutor', id = f.elements.condutorId.value; $('#usr-cond').hidden = !c; $('#usr-fil').hidden = c; $('#usr-desc').textContent = PERFIL_DESC[f.elements.perfil.value] || '';
+  const v = VEH.filter(x => x.condutorId === id); $('#usr-veic').textContent = !id ? '' : v.length ? 'Vai ver o veículo ' + v.map(x => x.placa).join(', ') + '.' : 'Nenhum veículo está no nome dele. Defina “Condutor atual” no cadastro do veículo, senão a tela dele fica vazia.'; }
+function modalSenhaProv(nome, email, senha, titulo, troca) { openModal(`<h2>${esc(titulo)}</h2><p>Repasse estes dados a <b>${esc(nome)}</b> por um canal seguro. A senha <b>não será mostrada de novo</b>${troca === false ? '. Se ela esquecer, use “Redefinir senha”.' : ' e precisa ser trocada no primeiro acesso.'}</p>
+  <div class="list"><div class="row"><div class="grow"><small>Login</small><span class="t">${esc(email)}</span></div></div><div class="row"><div class="grow"><small>Senha</small><span class="t" style="font-family:monospace;font-size:17px;letter-spacing:.04em" id="senha-prov">${esc(senha)}</span></div><button class="btn sm" data-act="senha-copiar" data-v="${esc(senha)}">Copiar</button></div></div>
   <div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`); }
 
 /* sincronização com a planilha */
@@ -3831,7 +3910,8 @@ function dbAplicar(j) {
   ocSeq = Math.max(1, dbMax(OCORR, /^o(\d+)$/) - 99); ckSeq = Math.max(1, dbMax(CHECK, /^k(\d+)$/) - CHECK.length - 99);
   LOGKEYS.clear(); LOG.forEach(a => LOGKEYS.add(a.chave)); PEND_USO = null;
   DBT.forEach(t => { DB.hash[t] = dbHash(t); });
-  DB.versoes = Object.assign({}, j.versoes || {});
+  DB.versoes = Object.assign({}, j.versoes || {}); DB.srv = new Set([...CHECK, ...OCORR].map(x => x.id));
+  if (isCond()) { aplicarFilial('Todas'); return; }
   ccSync(); aplicarFilial(f); drawFil();
   /* veículos importados antes com locadora "A informar" passam para a Transpass (única locadora da frota) */
   if (VEH.some(v => v.locadora === 'A informar')) { VEH.forEach(v => { if (v.locadora === 'A informar') v.locadora = 'Transpass'; }); setTimeout(dbAgendar, 1200); }
@@ -3852,9 +3932,20 @@ function dbPerguntaVazio() {
     <div class="modal-actions"><button class="btn" data-act="db-exemplo">Enviar dados de exemplo</button><button class="btn primary" data-act="db-vazio-ok">Começar vazio</button></div>`);
 }
 function dbAgendar() { if (!DB.pronto) return; clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 1500); }
-function dbPendentes() { return DBT.filter(t => podeEscrever(t) && !semBanco(t) && dbHash(t) !== DB.hash[t]); }
+/* o condutor não regrava tabelas: envia cada checklist ou aviso novo, depois que as fotos subiram */
+const condNovos = () => DB.srv ? [['CHECK', CHECK], ['OCORR', OCORR]].flatMap(([t, l]) => l.filter(x => !DB.srv.has(x.id)).map(x => [t, x])) : [];
+function condEnviar() {
+  if (DB.salvando) { clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 1200); return Promise.resolve(); }
+  const novos = condNovos(), prontos = novos.filter(([, x]) => !(x.anexos || []).some(a => ARQ[a] && !ARQ[a].driveId)); if (!novos.length) { if (!DB.envios) dbEstado('ok', 'Tudo enviado.'); return Promise.resolve(); }
+  if (!prontos.length) { if (!DB.envios) { dbEstado('erro', 'Foto não enviada.'); rerenderKeepScroll(); } return Promise.resolve(); }
+  DB.salvando = true; dbEstado('pend', 'Enviando…'); let p = Promise.resolve(), n = 0, ruim = '';
+  prontos.forEach(([t, x]) => { p = p.then(() => dbChamar('registrar', { tabela:t, registro:JSON.stringify(x, dbRep), arquivos:(x.anexos || []).filter(a => ARQ[a]).map(a => ({ id:a, name:ARQ[a].name, type:ARQ[a].type, size:ARQ[a].size, driveId:ARQ[a].driveId })) })).then(r => { DB.srv.add(x.id); x.origem = 'condutor'; delete x.__erro; DB.versoes = r.versoes || DB.versoes; n++; }).catch(e => { if (e.codigo === 'dados' || e.codigo === 'perm') { x.__erro = e.message; ruim = e.message; return; } throw e; }); });
+  return p.then(() => { DB.salvando = false; if (ruim) { dbEstado('erro', ruim); toast('Não enviado: ' + ruim); } else dbEstado(DB.envios ? 'pend' : 'ok', DB.envios ? 'Enviando foto…' : 'Tudo enviado.'); if (n) toast('Enviado para a frota.'); if (!$('#modal-root').children.length) rerenderKeepScroll(); })
+    .catch(e => { DB.salvando = false; if (e.codigo === 'sessao') return; dbEstado('erro', 'Sem conexão: vou tentar de novo.'); if (!$('#modal-root').children.length) rerenderKeepScroll(); clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 15000); }); }
+function dbPendentes() { if (isCond()) return condNovos().map(x => x[0]); return DBT.filter(t => podeEscrever(t) && !semBanco(t) && dbHash(t) !== DB.hash[t]); }
 function dbSalvar(forcar) {
   if (!DB.pronto || AUTH.expirou) return Promise.resolve();
+  if (isCond()) return condEnviar();
   if (DB.salvando) { clearTimeout(DB.timer); DB.timer = setTimeout(dbSalvar, 1200); return Promise.resolve(); }
   const lista = DBT.filter(t => podeEscrever(t) && !semBanco(t) && (forcar === true || dbHash(t) !== DB.hash[t]));
   if (!lista.length) { if (!DB.envios) dbEstado('ok', 'Tudo salvo.'); return Promise.resolve(); }
@@ -3890,8 +3981,10 @@ function dbEnviarUm(id, f, ctx, n) {
 function dbVerificar() {
   if (!dbCfg().url || AUTH.demo || AUTH.expirou || !AUTH.token) return;
   if (!DB.pronto) { if (DB.estado === 'erro' || (DB.estado === 'aguarda' && !isAdmin())) dbCarregar(true); return; }
+  if (isCond() && dbPendentes().length) { dbSalvar(); return; }
   if (DB.salvando || DB.envios || dbPendentes().length || $('#modal-root').children.length) return;
-  dbChamar('versoes').then(j => { const v = j.versoes || {}; if (DBT.some(t => (v[t] || 0) !== (DB.versoes[t] || 0)) && !DB.salvando && !dbPendentes().length && !$('#modal-root').children.length) dbChamar('ler').then(r => { dbAplicar(r); render(); toast('Dados atualizados com as alterações de outra pessoa.'); dbEstado('ok', 'Dados atualizados.'); }); }).catch(() => {});
+  if (isCond()) { if (document.hidden || Date.now() - (DB.ult || 0) < 6e5) return; DB.ult = Date.now(); }
+  dbChamar('versoes').then(j => { const v = j.versoes || {}; if (DBT.some(t => (v[t] || 0) !== (DB.versoes[t] || 0)) && !DB.salvando && !dbPendentes().length && !$('#modal-root').children.length) dbChamar('ler').then(r => { dbAplicar(r); render(); if (!isCond()) toast('Dados atualizados com as alterações de outra pessoa.'); dbEstado('ok', 'Dados atualizados.'); }); }).catch(() => {});
 }
 function dbIniciar() {
   DB.seed = { tabelas:Object.fromEntries(DBT.map(t => [t, dbLinhas(t)])), versoes:{} };
@@ -3917,10 +4010,10 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act]
   else if (k === 'lg-srv') lgMostrar('servidor'); else if (k === 'lg-voltar') lgMostrar('entrar'); else if (k === 'lg-sair') authSair();
   else if (k === 'sair') authSair(); else if (k === 'conta') modalConta();
   else if (k === 'usr-novo') { if (USR.lista) modalUsuario(''); } else if (k === 'usr-edit') modalUsuario(a.dataset.id);
-  else if (k === 'usr-reset') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); if (u) openModal(`<h2>Redefinir senha?</h2><div class="aviso">Gera uma senha provisória para <b>${esc(u.nome)}</b> e encerra as sessões abertas dela.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="usr-reset-ok" data-id="${esc(u.id)}">Redefinir</button></div>`); }
+  else if (k === 'usr-reset') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); if (u) openModal(`<h2>Redefinir senha</h2><div class="aviso">Cria uma nova senha para <b>${esc(u.nome)}</b> e encerra as sessões abertas dela.</div>${senhaCampo(u.perfil !== 'condutor')}<div class="err" id="f-err" role="alert"></div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="usr-reset-ok" data-id="${esc(u.id)}">Redefinir</button></div>`); }
   else if (k === 'usr-rm') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); if (u) openModal(`<h2>Remover usuário?</h2><div class="aviso"><b>${esc(u.nome)}</b> (${esc(u.email)}) perde o acesso ao sistema agora e as sessões abertas são encerradas. Os dados da frota não são afetados. Para só bloquear o acesso por um tempo, use “Desativado” em Editar.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn danger" data-act="usr-rm-ok" data-id="${esc(u.id)}">Remover</button></div>`); }
   else if (k === 'usr-rm-ok') { dbChamar('usuarios', { op:'remover', id:a.dataset.id }).then(() => { USR.lista = null; usrCarregar(); closeModal(); toast('Usuário removido.'); }).catch(err => toast(err.message)); }
-  else if (k === 'usr-reset-ok') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); dbChamar('usuarios', { op:'redefinir', id:a.dataset.id }).then(j => modalSenhaProv(u.nome, u.email, j.senhaProvisoria, 'Senha redefinida')).catch(err => toast(err.message)); }
+  else if (k === 'usr-reset-ok') { const u = (USR.lista || []).find(x => x.id === a.dataset.id); const ns = $('#modal-root [name=senha]').value.trim(), tr = $('#modal-root [name=trocar]').checked; dbChamar('usuarios', { op:'redefinir', id:a.dataset.id, dados:{ senha:ns, trocarSenha:tr } }).then(j => { USR.lista = null; usrCarregar(); modalSenhaProv(u.nome, u.email, j.senhaProvisoria, 'Senha redefinida', !ns || tr); }).catch(err => { const er = $('#f-err'); if (er) er.textContent = err.message; else toast(err.message); }); }
   else if (k === 'usr-aud') dbChamar('auditoria', { limite:100 }).then(j => { USR.aud = j.registros; rerenderKeepScroll(); }).catch(err => toast(err.message));
   else if (k === 'lg-ver') { const i = a.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; a.setAttribute('aria-label', i.type === 'password' ? 'Mostrar senha' : 'Ocultar senha'); }
   else if (k === 'lg-esqueci') lgErro('Peça ao administrador do sistema para redefinir a sua senha.');
@@ -3933,11 +4026,12 @@ document.addEventListener('submit', e => { const f = e.target; if (!(f instanceo
   else if (f.dataset.lf === 'senha') { e.preventDefault(); const d = new FormData(f), er = $('#f-err'); if (d.get('nova') !== d.get('rep')) { er.textContent = 'As senhas novas não são iguais.'; return; }
     dbChamar('trocarSenha', { atual:d.get('atual'), nova:d.get('nova') }).then(() => { $('#modal-root').innerHTML = ''; toast('Senha alterada. Outras sessões foram encerradas.'); }).catch(err => { er.textContent = err.message; }); }
   else if (f.dataset.lf === 'usuario') { e.preventDefault(); const d = new FormData(f), er = $('#f-err'), id = f.dataset.id, todas = !!d.get('todas'), fil = todas ? ['*'] : d.getAll('fil');
-    if (!fil.length) { er.textContent = 'Escolha ao menos uma filial.'; return; }
-    const dados = { nome:d.get('nome'), email:d.get('email'), perfil:d.get('perfil'), filiais:fil }; if (id) dados.ativo = d.get('ativo') === '1';
-    dbChamar('usuarios', id ? { op:'editar', id, dados } : { op:'criar', dados }).then(j => { USR.lista = null; usrCarregar(); if (!id) modalSenhaProv(j.usuario.nome, j.usuario.email, j.senhaProvisoria, 'Usuário criado'); else { $('#modal-root').innerHTML = ''; toast('Usuário atualizado.'); } }).catch(err => { er.textContent = err.message; }); } });
+    const ehC = d.get('perfil') === 'condutor'; if (ehC && !d.get('condutorId')) { er.textContent = 'Escolha o condutor deste acesso.'; return; }
+    if (!ehC && !fil.length) { er.textContent = 'Escolha ao menos uma filial.'; return; }
+    const dados = { nome:d.get('nome'), email:d.get('email'), perfil:d.get('perfil'), filiais:ehC ? [] : fil, condutorId:ehC ? d.get('condutorId') : '' }; if (!id) { dados.senha = String(d.get('senha') || '').trim(); dados.trocarSenha = !!d.get('trocar'); } if (id) dados.ativo = d.get('ativo') === '1';
+    dbChamar('usuarios', id ? { op:'editar', id, dados } : { op:'criar', dados }).then(j => { USR.lista = null; usrCarregar(); if (!id) modalSenhaProv(j.usuario.nome, j.usuario.email, j.senhaProvisoria, 'Usuário criado', j.usuario.trocarSenha); else { $('#modal-root').innerHTML = ''; toast('Usuário atualizado.'); } }).catch(err => { er.textContent = ehC && /^(Perfil inválido|Informe nome e um|Escolha ao menos)/.test(err.message) ? 'O servidor ainda não conhece o perfil Condutor: publique a versão nova do Banco.gs.' : err.message; }); } });
 document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('form[data-lf="usuario"]'); if (!f) return;
-  if (e.target.name === 'perfil') $('#usr-desc').textContent = PERFIL_DESC[e.target.value] || '';
+  if (e.target.closest && e.target.closest('form[data-lf=usuario]')) usrPerfil();
   if (e.target.name === 'todas' && e.target.checked) f.querySelectorAll('input[name=fil]').forEach(x => x.checked = false);
   if (e.target.name === 'fil' && e.target.checked) { const t = f.querySelector('input[name=todas]'); if (t) t.checked = false; } });
 /* barreira de perfil: impede ações de escrita mesmo que o botão seja acionado por outro caminho */
@@ -4087,7 +4181,7 @@ function cmdBusca(q) { const t = norm(q).split(/\s+/).filter(Boolean), ok = txt 
 function cmdDesenha() { const l = $('#cmdk-list'); if (!l) return; let g = '';
   l.innerHTML = CMD.itens.length ? CMD.itens.map((x, i) => `${x.g !== g ? `<div class="cmdk-g">${g = x.g}</div>` : ''}<button class="cmdk-i${i === CMD.i ? ' on' : ''}" role="option" data-i="${i}"><span>${ico(x.ic)}</span><b>${esc(x.l)}</b><small>${esc(x.s)}</small></button>`).join('') : '<div class="cmdk-e">Nada encontrado.</div>';
   const on = $('.cmdk-i.on', l); if (on) on.scrollIntoView({ block:'nearest' }); }
-function cmdAbrir() { if ($('#cmdk')) return; const d = document.createElement('div'); d.id = 'cmdk'; d.className = 'cmdk-scrim';
+function cmdAbrir() { if (isCond() || $('#cmdk')) return; const d = document.createElement('div'); d.id = 'cmdk'; d.className = 'cmdk-scrim';
   d.innerHTML = `<div class="cmdk" role="dialog" aria-modal="true" aria-label="Busca rápida"><div class="cmdk-in">${ico('search')}<input id="cmdk-q" autocomplete="off" placeholder="Buscar placa, condutor, multa, tela ou ação…" aria-label="Busca rápida"><kbd>Esc</kbd></div><div id="cmdk-list" class="cmdk-list" role="listbox"></div><div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></div></div>`;
   document.body.appendChild(d); CMD = { i:0, itens:cmdBusca('') }; cmdDesenha(); $('#cmdk-q').focus(); }
 function cmdFechar() { const d = $('#cmdk'); if (d) d.remove(); }

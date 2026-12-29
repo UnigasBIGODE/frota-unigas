@@ -11,12 +11,14 @@
 var TABELAS = ['VEH', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'CFG', 'CARR', 'ABAST', 'KMDIA'];
 var ABAS = { VEH: 'DB_Veiculos', CARR: 'DB_Carretinhas', COND: 'DB_Condutores', DOCS: 'DB_Documentos', MULTAS: 'DB_Multas', CHECK: 'DB_Checklists', MANUT: 'DB_Manutencoes', OCORR: 'DB_Ocorrencias', USO: 'DB_Uso_Frota', LOG: 'DB_Alertas', ARQ: 'DB_Arquivos', CFG: 'DB_Config', ABAST: 'DB_Abastecimentos', KMDIA: 'DB_Km_Diario' };
 var ABA_USU = 'DB_Usuarios', ABA_SES = 'DB_Sessoes', ABA_AUD = 'DB_Auditoria';
-var COLS_USU = ['id', 'nome', 'email', 'perfil', 'filiais', 'ativo', 'salt', 'hash', 'trocarSenha', 'tentativas', 'bloqueadoAte', 'criadoEm', 'ultimoLogin'];
+var COLS_USU = ['id', 'nome', 'email', 'perfil', 'filiais', 'ativo', 'salt', 'hash', 'trocarSenha', 'tentativas', 'bloqueadoAte', 'criadoEm', 'ultimoLogin', 'condutorId'];
 var PERFIS = {
   admin:    { nome: 'Administrador', escrita: TABELAS.slice(), usuarios: true },
   gestor:   { nome: 'Gestor',        escrita: ['VEH', 'CARR', 'COND', 'DOCS', 'MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'LOG', 'ARQ', 'ABAST', 'KMDIA'] },
   operador: { nome: 'Operador',      escrita: ['CHECK', 'OCORR', 'USO', 'ARQ', 'ABAST'] },
-  consulta: { nome: 'Consulta',      escrita: [] }
+  consulta: { nome: 'Consulta',      escrita: [] },
+  /* só enxerga o próprio cadastro e os veículos em seu nome; grava apenas por registrar_() */
+  condutor: { nome: 'Condutor',      escrita: [], proprio: true }
 };
 var ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 var SESSAO_H = 12, MAX_TENT = 5, BLOQ_MIN = 15, HASH_VOLTAS = 400;
@@ -64,9 +66,9 @@ function linhasAba_(nome) { var sh = SpreadsheetApp.getActive().getSheetByName(n
 function paraUsuario_(r) { var o = {}; COLS_USU.forEach(function (c, i) { o[c] = r[i]; }); o.ativo = o.ativo === true || o.ativo === 'sim' || o.ativo === 'TRUE'; o.trocarSenha = o.trocarSenha === true || o.trocarSenha === 'sim' || o.trocarSenha === 'TRUE'; try { o.filiais = JSON.parse(o.filiais); } catch (e) { o.filiais = []; } o.tentativas = Number(o.tentativas || 0); o.bloqueadoAte = Number(o.bloqueadoAte || 0); return o; }
 function usuarios_() { return linhasAba_(ABA_USU).filter(function (r) { return r[0] !== ''; }).map(paraUsuario_); }
 function linhaUsuario_(u) { return COLS_USU.map(function (c) { var v = u[c]; if (c === 'filiais') return JSON.stringify(v || []); if (c === 'ativo' || c === 'trocarSenha') return v ? 'sim' : 'nao'; return v === undefined || v === null ? '' : v; }); }
-function salvaUsuario_(u) { var sh = SpreadsheetApp.getActive().getSheetByName(ABA_USU), n = sh.getLastRow() - 1, ids = n > 0 ? sh.getRange(2, 1, n, 1).getValues() : [], i = -1; ids.forEach(function (r, k) { if (String(r[0]) === String(u.id)) i = k; }); var lin = linhaUsuario_(u); if (i < 0) sh.appendRow(lin); else sh.getRange(i + 2, 1, 1, COLS_USU.length).setValues([lin]); }
-function gravaUsuario_(d, senha) { var u = { id: 'U' + aleat_(8), nome: d.nome, email: d.email, perfil: d.perfil, filiais: d.filiais, ativo: d.ativo !== false, salt: aleat_(16), hash: '', trocarSenha: !!d.trocarSenha, tentativas: 0, bloqueadoAte: 0, criadoEm: new Date().toISOString(), ultimoLogin: '' }; u.hash = hashSenha_(senha, u.salt); salvaUsuario_(u); return u; }
-function publico_(u) { return { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilNome: (PERFIS[u.perfil] || {}).nome || u.perfil, filiais: u.filiais, ativo: u.ativo, trocarSenha: u.trocarSenha, ultimoLogin: u.ultimoLogin, criadoEm: u.criadoEm }; }
+function salvaUsuario_(u) { var sh = SpreadsheetApp.getActive().getSheetByName(ABA_USU), n = sh.getLastRow() - 1, ids = n > 0 ? sh.getRange(2, 1, n, 1).getValues() : [], i = -1; ids.forEach(function (r, k) { if (String(r[0]) === String(u.id)) i = k; }); var lin = linhaUsuario_(u); sh.getRange(1, 1, 1, COLS_USU.length).setValues([COLS_USU]); if (i < 0) sh.appendRow(lin); else sh.getRange(i + 2, 1, 1, COLS_USU.length).setValues([lin]); }
+function gravaUsuario_(d, senha) { var u = { id: 'U' + aleat_(8), nome: d.nome, email: d.email, perfil: d.perfil, filiais: d.filiais, ativo: d.ativo !== false, salt: aleat_(16), hash: '', trocarSenha: !!d.trocarSenha, tentativas: 0, bloqueadoAte: 0, criadoEm: new Date().toISOString(), ultimoLogin: '', condutorId: d.condutorId || '' }; u.hash = hashSenha_(senha, u.salt); salvaUsuario_(u); return u; }
+function publico_(u) { return { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilNome: (PERFIS[u.perfil] || {}).nome || u.perfil, filiais: u.filiais, ativo: u.ativo, trocarSenha: u.trocarSenha, ultimoLogin: u.ultimoLogin, criadoEm: u.criadoEm, condutorId: String(u.condutorId || '') }; }
 function sessoes_() { return linhasAba_(ABA_SES); }
 function criaSessao_(u) {
   var tk = aleat_(40), sh = SpreadsheetApp.getActive().getSheetByName(ABA_SES), agora = agora_(), vivas = sessoes_().filter(function (r) { return Number(r[3]) > agora; });
@@ -98,6 +100,8 @@ function doPost(e) {
     if (a === 'logout') { var l = LockService.getScriptLock(); l.waitLock(25000); try { encerraSessoes_(u.id, null); auditar_(u.email, 'logout', ''); } finally { l.releaseLock(); } return saida_({ ok: true }); }
     if (a === 'trocarSenha') return saida_(trocarSenha_(u, req));
     if (u.trocarSenha) return saida_(falha_('Troque a senha provisória antes de continuar.', 'senha'));
+    if (!PERFIS[u.perfil]) return saida_(falha_('Perfil inválido. Procure o administrador.', 'perm'));
+    if (PERFIS[u.perfil].proprio) return saida_(rotaCondutor_(u, a, req));
     if (a === 'ler') return saida_(ler_(u));
     if (a === 'versoes') return saida_({ versoes: versoes_() });
     if (a === 'salvar') return saida_(salvar_(u, req));
@@ -209,6 +213,82 @@ function salvar_(u, req) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- acesso do condutor ----------
+ * Lista fechada de ações. Ele nunca recebe dados de outros condutores ou veículos e nunca regrava tabelas: só acrescenta checklist e aviso. */
+var CHAVE_ID = /^[a-z0-9_]{2,40}$/i;
+function rotaCondutor_(u, a, req) {
+  if (a === 'ler') return lerCondutor_(u);
+  if (a === 'versoes') return { versoes: versoes_() };
+  if (a === 'registrar') return registrar_(u, req);
+  if (a === 'arquivo') return arquivo_(u, req);
+  if (a === 'baixar') return baixar_(u, req);
+  return falha_('Seu perfil não pode fazer esta ação.', 'perm');
+}
+function objs_(t) { return todasLinhas_(t).map(function (s) { try { return JSON.parse(s); } catch (e) { return null; } }).filter(Boolean); }
+function meus_(u) {
+  var cid = String(u.condutorId || ''), r = { cid: cid, cond: null, veic: [], placas: {} }; if (!cid) return r;
+  r.cond = objs_('COND').filter(function (c) { return String(c.id) === cid; })[0] || null;
+  if (!r.cond || r.cond.status === 'Desligado') { r.cond = null; return r; }
+  var emUso = {}; objs_('USO').forEach(function (x) { if (String(x.condutorId) === cid && !x.retorno) emUso[x.placa] = true; });
+  r.veic = objs_('VEH').filter(function (v) { return String(v.condutorId || '') === cid || emUso[v.placa]; });
+  r.veic.forEach(function (v) { r.placas[v.placa] = true; }); return r;
+}
+function lerCondutor_(u) {
+  var m = meus_(u), tab = {}, arq = {}; TABELAS.forEach(function (t) { tab[t] = []; });
+  if (m.cond) {
+    var meu = function (o) { return String(o.condutorId || '') === m.cid; }, sem = function (o, ks) { ks.forEach(function (k) { delete o[k]; }); return o; };
+    tab.COND = [sem(m.cond, ['obsLog'])];
+    tab.VEH = m.veic.map(function (v) { return sem(v, ['obsLog', 'locacao', 'locIni', 'locFim', 'locadora', 'kmContrato']); });
+    tab.DOCS = objs_('DOCS').filter(function (d) { return (d.dono === 'veiculo' && m.placas[d.ref]) || (d.dono === 'condutor' && String(d.ref) === m.cid); });
+    tab.MULTAS = objs_('MULTAS').filter(meu); tab.CHECK = objs_('CHECK').filter(meu); tab.OCORR = objs_('OCORR').filter(meu);
+    tab.DOCS.forEach(function (d) { arq[d.arqId] = true; }); tab.MULTAS.forEach(function (x) { arq[x.arqId] = true; arq[x.compId] = true; });
+    tab.CHECK.concat(tab.OCORR).forEach(function (x) { (x.anexos || []).forEach(function (i) { arq[i] = true; }); });
+    tab.ARQ = objs_('ARQ').filter(function (a) { return a.id && arq[a.id]; });
+  }
+  Object.keys(tab).forEach(function (t) { tab[t] = tab[t].map(function (o) { return JSON.stringify(o); }); });
+  return { tabelas: tab, versoes: versoes_(), usuario: publico_(u) };
+}
+function celula_(v, tz) { if (v === undefined || v === null || typeof v === 'object') return ''; if (typeof v !== 'string') return v; if (ISO.test(v)) return Utilities.formatDate(new Date(v), tz, 'dd/MM/yyyy HH:mm'); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function linhaVisivel_(sh, chave, o) { var n = Math.max(2, sh.getLastColumn()), cab = sh.getRange(1, 1, 1, n).getValues()[0], tz = Session.getScriptTimeZone(); return cab.map(function (k, i) { return i === 0 ? String(chave) : i === 1 ? JSON.stringify(o) : celula_(o[k], tz); }); }
+function acrescenta_(t, o) { var sh = abaTab_(t), l = linhaVisivel_(sh, chaveDe_(t, o), o); sh.getRange(sh.getLastRow() + 1, 1, 1, l.length).setValues([l]); return sobeVersao_(t); }
+function sobeVersao_(t) { var p = PropertiesService.getScriptProperties(), n = Number(p.getProperty('v_' + t) || 0) + 1; p.setProperty('v_' + t, String(n)); return n; }
+function registrar_(u, req) {
+  var t = req.tabela; if (t !== 'CHECK' && t !== 'OCORR') return falha_('Registro inválido.', 'perm');
+  var bruto = String(req.registro || ''); if (bruto.length > 30000) return falha_('Registro grande demais.', 'dados');
+  var e; try { e = JSON.parse(bruto); } catch (x) { return falha_('Registro inválido.', 'dados'); }
+  if (!e || !CHAVE_ID.test(String(e.id || '')) || !ISO.test(String(e.data || '')) || new Date(e.data).getTime() > agora_() + 86400000) return falha_('Data ou registro inválido.', 'dados');
+  var txt = function (v, n) { return String(v === undefined || v === null ? '' : v).slice(0, n); }, lista = function (v) { return (Array.isArray(v) ? v : []).slice(0, 40).map(function (x) { return txt(x, 300); }); };
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var m = meus_(u); if (!m.cond || !m.placas[e.placa]) return falha_('Este veículo não está no seu nome. Fale com a frota.', 'dados');
+    var igual = objs_(t).filter(function (x) { return String(x.id) === String(e.id); })[0];
+    if (igual) return String(igual.condutorId) === m.cid && igual.origem === 'condutor' ? { ok: true, repetido: true, versoes: versoes_() } : falha_('Registro já existe.', 'dados');
+    var anexos = lista(e.anexos), novos = [], arqs = objs_('ARQ'), ex = {}; arqs.forEach(function (a) { ex[a.id] = true; });
+    (Array.isArray(req.arquivos) ? req.arquivos : []).slice(0, 20).forEach(function (a) {
+      if (!a || anexos.indexOf(a.id) < 0 || ex[a.id] || !CHAVE_ID.test(String(a.id))) return; var f; try { f = DriveApp.getFileById(String(a.driveId)); if (String(f.getDescription() || '').split('enviado por ').pop() !== u.email) return; } catch (x) { return; }
+      novos.push({ id: a.id, name: txt(a.name, 120), type: txt(a.type, 80), size: Number(a.size) || 0, url: f.getUrl(), driveId: f.getId() });
+    });
+    anexos = anexos.filter(function (i) { return novos.some(function (a) { return a.id === i; }); });
+    var o = { id: e.id, placa: e.placa, condutorId: m.cid, data: e.data, tipo: txt(e.tipo, 60), anexos: anexos, origem: 'condutor', visto: false, enviadoEm: new Date().toISOString() };
+    if (t === 'CHECK') {
+      var km = Number(e.km); if (!(km >= 0 && km < 3000000)) return falha_('Quilometragem inválida.', 'dados');
+      var notas = {}; Object.keys(e.notas || {}).slice(0, 40).forEach(function (k) { notas[txt(k, 300)] = txt(e.notas[k], 500); });
+      o.mod = 2; o.tipo = e.tipo === 'Retorno' ? 'Retorno' : 'Saída'; o.itens = lista(e.itens); o.na = lista(e.na); o.notas = notas; o.hora = /^\d{2}:\d{2}$/.test(e.hora) ? e.hora : ''; o.comb = txt(e.comb, 20); o.km = km; o.obs = txt(e.obs, 2000);
+      o.resultado = !o.itens.length ? 'Conforme' : e.resultado === 'Reprovado' ? 'Reprovado' : 'Com pendências'; o.fotoEtq = anexos.indexOf(e.fotoEtq) >= 0 ? e.fotoEtq : null;
+    } else { o.desc = txt(e.desc, 3000); if (!o.tipo || !o.desc.trim()) return falha_('Informe o tipo e a descrição.', 'dados'); }
+    novos.forEach(function (a) { acrescenta_('ARQ', a); });
+    acrescenta_(t, o);
+    if (t === 'CHECK') kmVeiculo_(o.placa, o.km);
+    auditar_(u.email, 'condutor registrou ' + t, o.placa + ' · ' + o.tipo + (o.resultado ? ' · ' + o.resultado : ''));
+    return { ok: true, versoes: versoes_() };
+  } finally { lock.releaseLock(); }
+}
+/* km do checklist só sobe, e no máximo 5.000 km por vez, para um erro de digitação não estragar o cadastro */
+function kmVeiculo_(placa, km) {
+  var sh = abaTab_('VEH'), n = sh.getLastRow() - 1; if (n < 1) return; var v = sh.getRange(2, 2, n, 1).getValues();
+  for (var i = 0; i < n; i++) { var o; try { o = JSON.parse(v[i][0]); } catch (e) { continue; } if (o.placa !== placa) continue; var a = Number(o.km) || 0; if (km <= a || (a > 0 && km - a > 5000)) return; o.km = km; var l = linhaVisivel_(sh, placa, o); sh.getRange(i + 2, 1, 1, l.length).setValues([l]); sobeVersao_('VEH'); return; }
+}
+
 /* ---------- Drive ---------- */
 function pastaRaiz_() {
   var p = PropertiesService.getScriptProperties(), id = p.getProperty('DRIVE_FOLDER_ID');
@@ -217,7 +297,13 @@ function pastaRaiz_() {
 }
 function sub_(raiz, nome) { var it = raiz.getFoldersByName(nome); return it.hasNext() ? it.next() : raiz.createFolder(nome); }
 function arquivo_(u, req) {
-  if (PERFIS[u.perfil].escrita.indexOf('ARQ') < 0) return falha_('Seu perfil não pode enviar arquivos.', 'perm');
+  var prop = PERFIS[u.perfil].proprio;
+  if (!prop && PERFIS[u.perfil].escrita.indexOf('ARQ') < 0) return falha_('Seu perfil não pode enviar arquivos.', 'perm');
+  if (prop) {
+    if (!meus_(u).placas[String(req.placa || '')]) return falha_('Este veículo não está no seu nome.', 'perm');
+    if (req.categoria !== 'Checklists' && req.categoria !== 'Ocorrências') return falha_('Categoria inválida.', 'perm');
+    if (!/^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/.test(String(req.tipo || ''))) return falha_('Envie foto ou PDF.', 'perm');
+  }
   var bytes = Utilities.base64Decode(req.base64 || '');
   if (!bytes.length) return falha_('Arquivo vazio.');
   if (bytes.length > 20 * 1024 * 1024) return falha_('Arquivo acima de 20 MB.');
@@ -236,9 +322,9 @@ function arquivo_(u, req) {
   auditar_(u.email, 'arquivo', nome + ' (' + bytes.length + ' bytes)');
   return { ok: true, id: f.getId(), url: f.getUrl(), nome: f.getName() };
 }
-/* entrega o arquivo a qualquer usuário logado, sem exigir acesso ao Drive; só serve arquivos registrados em DB_Arquivos */
+/* entrega o arquivo ao usuário logado, sem exigir acesso ao Drive; só serve arquivos registrados em DB_Arquivos (o condutor, só os dele) */
 function baixar_(u, req) {
-  var id = String(req.id || ''), ok = todasLinhas_('ARQ').some(function (s) { try { return JSON.parse(s).driveId === id; } catch (e) { return false; } });
+  var id = String(req.id || ''), ok = (PERFIS[u.perfil].proprio ? lerCondutor_(u).tabelas.ARQ : todasLinhas_('ARQ')).some(function (s) { try { return JSON.parse(s).driveId === id; } catch (e) { return false; } });
   if (!id || !ok) return falha_('Arquivo não encontrado.');
   var f = DriveApp.getFileById(id), b = f.getBlob();
   if (b.getBytes().length > 15 * 1024 * 1024) return falha_('Arquivo grande demais para abrir aqui. Abra pelo Drive.');
@@ -255,11 +341,14 @@ function admUsuarios_(u, req) {
     var d = req.dados || {};
     if (op === 'criar') {
       var email = String(d.email || '').trim().toLowerCase(), nome = String(d.nome || '').trim();
-      if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return falha_('Informe nome e um e-mail válido.');
       if (!PERFIS[d.perfil]) return falha_('Perfil inválido.');
+      if (!nome || !loginValido_(email)) return falha_('Informe nome e um e-mail válido.');
+      var ehC = d.perfil === 'condutor', ev = ehC ? vinculo_(d.condutorId, todos, '') : ''; if (ev) return falha_(ev);
       if (todos.some(function (x) { return String(x.email).toLowerCase() === email; })) return falha_('Já existe um usuário com este e-mail.');
-      var fil = filiaisValidas_(d); if (!fil.length) return falha_('Escolha ao menos uma filial.');
-      var tmp = senhaTemp_(), n = gravaUsuario_({ nome: nome, email: email, perfil: d.perfil, filiais: fil, ativo: true, trocarSenha: true }, tmp);
+      var fil = ehC ? [] : filiaisValidas_(d); if (!ehC && !fil.length) return falha_('Escolha ao menos uma filial.');
+      var def = String(d.senha || ''), es = def ? validaSenha_(def) : ''; if (es) return falha_(es);
+      /* senha escolhida pelo administrador, ou gerada (nesse caso a troca no 1º acesso é obrigatória) */
+      var tmp = def || senhaTemp_(), n = gravaUsuario_({ nome: nome, email: email, perfil: d.perfil, filiais: fil, ativo: true, trocarSenha: !def || d.trocarSenha !== false, condutorId: ehC ? String(d.condutorId) : '' }, tmp);
       auditar_(u.email, 'usuario_criado', email + ' (' + d.perfil + ')'); return { ok: true, usuario: publico_(n), senhaProvisoria: tmp };
     }
     var alvo = todos.filter(function (x) { return x.id === req.id; })[0]; if (!alvo) return falha_('Usuário não encontrado.');
@@ -267,19 +356,21 @@ function admUsuarios_(u, req) {
     if (op === 'editar') {
       var perfil = d.perfil !== undefined ? d.perfil : alvo.perfil, ativo = d.ativo !== undefined ? !!d.ativo : alvo.ativo;
       if (!PERFIS[perfil]) return falha_('Perfil inválido.');
-      var fil2 = d.filiais !== undefined ? filiaisValidas_(d) : alvo.filiais; if (!fil2.length) return falha_('Escolha ao menos uma filial.');
+      var ehC2 = perfil === 'condutor', cid2 = ehC2 ? String(d.condutorId !== undefined ? d.condutorId : alvo.condutorId || '') : '', ev2 = ehC2 ? vinculo_(cid2, todos, alvo.id) : ''; if (ev2) return falha_(ev2);
+      var fil2 = ehC2 ? [] : d.filiais !== undefined ? filiaisValidas_(d) : alvo.filiais; if (!ehC2 && !fil2.length) return falha_('Escolha ao menos uma filial.');
       if (alvo.perfil === 'admin' && alvo.ativo && (perfil !== 'admin' || !ativo) && admins.length < 2) return falha_('Precisa existir ao menos um administrador ativo.');
       if (alvo.id === u.id && (perfil !== 'admin' || !ativo)) return falha_('Você não pode remover o seu próprio acesso de administrador.');
       var nomeNovo = d.nome !== undefined ? String(d.nome).trim() : alvo.nome; if (!nomeNovo) return falha_('Informe o nome.');
       var emailNovo = d.email !== undefined ? String(d.email).trim().toLowerCase() : String(alvo.email).toLowerCase(), mudouEmail = emailNovo !== String(alvo.email).toLowerCase();
+      if (!mudouEmail && !loginValido_(emailNovo)) return falha_('Este perfil precisa de um e-mail como login.');
       if (mudouEmail) {
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailNovo)) return falha_('Informe um e-mail válido.');
+        if (!loginValido_(emailNovo)) return falha_('Informe um e-mail válido.');
         if (todos.some(function (x) { return x.id !== alvo.id && String(x.email).toLowerCase() === emailNovo; })) return falha_('Já existe um usuário com este e-mail.');
         alvo.email = emailNovo;
       }
       var perfilAntes = alvo.perfil;
-      alvo.nome = nomeNovo; alvo.perfil = perfil; alvo.ativo = ativo; alvo.filiais = fil2; if (req.desbloquear || mudouEmail) { alvo.tentativas = 0; alvo.bloqueadoAte = 0; } salvaUsuario_(alvo);
-      if (!ativo || perfil !== perfilAntes || mudouEmail) encerraSessoes_(alvo.id, alvo.id === u.id ? sha_(String(req.token)) : null);
+      alvo.nome = nomeNovo; alvo.perfil = perfil; alvo.ativo = ativo; alvo.filiais = fil2; var trocouC = String(alvo.condutorId || '') !== cid2; alvo.condutorId = cid2; if (req.desbloquear || mudouEmail) { alvo.tentativas = 0; alvo.bloqueadoAte = 0; } salvaUsuario_(alvo);
+      if (!ativo || perfil !== perfilAntes || mudouEmail || trocouC) encerraSessoes_(alvo.id, alvo.id === u.id ? sha_(String(req.token)) : null);
       auditar_(u.email, 'usuario_editado', alvo.email + ' -> ' + perfil + (ativo ? '' : ' (desativado)')); return { ok: true, usuario: publico_(alvo) };
     }
     if (op === 'remover') {
@@ -291,12 +382,14 @@ function admUsuarios_(u, req) {
       auditar_(u.email, 'usuario_removido', alvo.email); return { ok: true };
     }
     if (op === 'redefinir') {
-      var t2 = senhaTemp_(); alvo.salt = aleat_(16); alvo.hash = hashSenha_(t2, alvo.salt); alvo.trocarSenha = true; alvo.tentativas = 0; alvo.bloqueadoAte = 0; salvaUsuario_(alvo); encerraSessoes_(alvo.id, null);
+      var def2 = String(d.senha || ''), es2 = def2 ? validaSenha_(def2) : ''; if (es2) return falha_(es2); var t2 = def2 || senhaTemp_(); alvo.salt = aleat_(16); alvo.hash = hashSenha_(t2, alvo.salt); alvo.trocarSenha = !def2 || d.trocarSenha !== false; alvo.tentativas = 0; alvo.bloqueadoAte = 0; salvaUsuario_(alvo); encerraSessoes_(alvo.id, null);
       auditar_(u.email, 'senha_redefinida', alvo.email); return { ok: true, senhaProvisoria: t2 };
     }
     return falha_('Operação desconhecida.');
   } finally { lock.releaseLock(); }
 }
+function loginValido_(l) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(l); }
+function vinculo_(cid, todos, ignorar) { cid = String(cid || ''); if (!cid || !objs_('COND').some(function (c) { return String(c.id) === cid; })) return 'Escolha o condutor deste acesso.'; if (todos.some(function (x) { return x.id !== ignorar && x.perfil === 'condutor' && String(x.condutorId) === cid; })) return 'Este condutor já tem um acesso.'; return ''; }
 function filiaisValidas_(d) { var f = (d.filiais || []).map(String).filter(String); return f.indexOf('*') >= 0 ? ['*'] : f; }
 function admAuditoria_(u, req) {
   if (!PERFIS[u.perfil].usuarios) return falha_('Apenas administradores veem a auditoria.', 'perm');

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icone-180.png">
-<meta name="theme-color" content="#a80000">
+<meta name="theme-color" content="#f3f5f8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Frota Unigás">
@@ -949,6 +949,22 @@ body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-pe
 .filters select[data-f=cc]{max-width:240px}
 .bid-bl{margin-top:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.bid-bl>b{font-size:14px}.bid-l{display:flex;flex-direction:column;gap:8px;width:100%}.bid-r{display:grid;grid-template-columns:minmax(0,1fr) 90px 38px;gap:8px}.bid-r.emp{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 38px}.bid-r input.plain{height:42px;width:100%;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:0 12px;color:var(--ink);font:inherit}.bid-r .btn{height:42px}
 .modal.xl{max-width:1040px}.modal.xl .modal-actions{position:static;background:none;box-shadow:none}.bid-tb th,.bid-tb td{min-width:140px;vertical-align:top}.bid-tb th:first-child,.bid-tb td:first-child{position:sticky;left:0;background:var(--card-solid,var(--surface));min-width:150px;z-index:1;box-shadow:inset 0 -1px 0 var(--line)}.bid-tb td.r{white-space:normal}.bid-tb small{display:block;color:var(--muted);font-weight:400}.bid-min{color:var(--ok-fg);font-weight:700}.bid-ac .btn{margin:2px 0 2px 6px}
+/* checklist: respostas em botões grandes, com cor e sinal próprios */
+.ck-grp-h{background:var(--surface-2);border-bottom:1px solid var(--line);color:var(--ink);padding:12px 14px}.ck-grp-h b{flex:1 1 auto;min-width:0;line-height:1.3;font-size:15px}.ck-grp-h b+small{margin-left:0;white-space:nowrap}.ck-grp-h .btn{white-space:nowrap;flex:none}
+.ck-row .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0;border:0;background:none;box-shadow:none;border-radius:0;overflow:visible;width:min(100%,390px)}
+.ck-row .seg label{position:relative;display:block}.ck-row .seg label>span{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink-2);font-size:13px;font-weight:600;line-height:1.15;text-align:center;transition:background .15s,border-color .15s,color .15s}
+.ck-row .seg label>span::before{content:"✓";font-size:14px;font-weight:700}.ck-row .seg label:nth-child(2)>span::before{content:"✕"}.ck-row .seg label:nth-child(3)>span::before{content:"–"}
+.ck-row .seg label:nth-child(1) input:checked+span{background:var(--ok-bg);border-color:var(--ok);color:var(--ok-fg)}.ck-row .seg label:nth-child(2) input:checked+span{background:#c8160f;border-color:#c8160f;color:#fff}.ck-row .seg label:nth-child(3) input:checked+span{background:var(--neutral-bg);border-color:var(--muted);color:var(--ink)}
+.ck-row .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}.ck-live .ck-i{background:color-mix(in srgb,currentColor 14%,transparent)}
+@media(max-width:640px){.ck-row{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:16px 14px}.ck-row .nm{flex:none;align-items:flex-start;justify-content:space-between;font-size:15px;line-height:1.4}.ck-row .crit-tag{flex:none;margin-top:2px}.ck-row .seg{width:100%;gap:6px}.ck-row .seg label>span{min-height:50px;font-size:13px;padding:6px 4px;gap:5px}.ck-foto,.ck-note{flex:none}.ck-grp-h{flex-wrap:wrap}.ck-grp-h b{flex:1 1 150px}.ck-grp-h .btn{flex:1 1 100%;margin:4px 0 0;min-height:46px;justify-content:center;font-size:14.5px}.ch-b .btn{min-width:0;padding-left:10px;padding-right:10px}
+.modal-actions:has(button[type=submit]) .btn{min-height:48px;flex:1 1 auto;justify-content:center}.comb-why{overflow-wrap:anywhere;min-width:0;white-space:normal}}
+.modal form[data-form=checklist] .modal-actions{background:var(--card-solid)!important;border-top:1px solid var(--line);margin-left:-4px;margin-right:-4px;padding:12px 4px;-webkit-backdrop-filter:none;backdrop-filter:none}html.dark .ck-grp-h .gi{background:rgb(255 90 80/16%);color:#ff8a80}
+@media(max-width:640px){.ck-legend{gap:4px 10px;font-size:11.5px}.ck-legend span::before{width:7px;height:7px;margin-right:4px}.ck-live{padding:10px 12px}}
+/* topo no celular: a mesma barra de vidro solta e arredondada do computador, com a logo */
+.top-logo{display:none;flex:none}.top-logo img{height:38px;width:auto;display:block}
+body[data-perfil=condutor] .top-logo{display:block;margin-right:auto}body[data-perfil=condutor] .sync.ok{display:none}
+@media(max-width:900px){.top{top:10px;margin:10px 10px 0;border:1px solid var(--vg-rim)!important;border-radius:22px;background:linear-gradient(165deg,var(--vg-gloss),transparent 32% 73%,var(--vg-gloss)),var(--vg-rail)!important;padding:8px 12px!important;box-shadow:inset 1px 1px 1px var(--vg-edge-light),inset -1px -1px 1px var(--vg-edge-shade),0 7px 20px rgb(var(--vg-sombra)/12%)!important;-webkit-backdrop-filter:blur(15px) saturate(1.35);backdrop-filter:blur(15px) saturate(1.35)}
+.side{position:fixed!important;top:0;bottom:0;height:auto;z-index:40;overflow-y:auto}.top-right .user{display:flex!important;cursor:pointer}.sync.ok{display:none}.top-right .user div{display:none}}
 .app-c{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}.app-c>div{flex:1 1 180px}.app-c small{display:block;color:var(--ink-2)}.app-c img{border-radius:12px}
 #app-ajuda{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px}.app-m{background:var(--card-solid,#fff);color:var(--ink);border-radius:20px;padding:24px;max-width:440px;width:100%}.app-m ol{padding-left:20px;margin:14px 0;display:grid;gap:10px;line-height:1.5}
 #app-nova{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9000;background:var(--card-solid,#fff);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.25);width:max-content;max-width:calc(100vw - 32px)}
@@ -966,6 +982,7 @@ body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-pe
   <div class="main">
     <header class="top">
       <button class="icon-btn menu-btn" data-act="menu" aria-label="Abrir menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <a class="top-logo" href="#dashboard" aria-label="Unigás, início"><img class="logo-l" src="./logo-light.png" alt=""><img class="logo-d" src="./logo-dark.png" alt=""></a>
       <div id="global-search"></div>
       <div class="top-right">
         <button class="sync" id="sync" data-act="db-ir" type="button" aria-live="polite"></button>
@@ -2211,6 +2228,8 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); APP_EV
 window.addEventListener('appinstalled', () => { APP_EV = null; $$('.app-c,.app-lg').forEach(x => x.remove()); });
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act^="app-"]'); if (!a) return; const k = a.dataset.act; e.preventDefault();
   if (k === 'app-instalar') { if (APP_EV) { const p = APP_EV; APP_EV = null; p.prompt(); } else appAjuda(); } else if (k === 'app-fechar') $('#app-ajuda').remove(); else if (k === 'app-atualizar') location.reload(); });
+/* a faixa do relógio do celular acompanha o tema claro ou escuro */
+const temaBarra = () => { const m = $('meta[name=theme-color]'); if (m) m.content = document.documentElement.classList.contains('dark') ? '#0a0a0c' : '#f3f5f8'; }; temaBarra(); new MutationObserver(temaBarra).observe(document.documentElement, { attributes:true, attributeFilter:['class'] });
 if (APP_WEB && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 /* a página aberta há dias continua na versão velha: compara a etiqueta do arquivo no servidor e avisa */
 if (APP_WEB) { let et = null; const ver = () => fetch('./index.html', { method:'HEAD', cache:'no-store' }).then(r => { const t = r.ok && (r.headers.get('etag') || r.headers.get('last-modified')); if (!t) return; if (et === null) et = t; else if (t !== et && !$('#app-nova')) { const d = document.createElement('div'); d.id = 'app-nova'; d.setAttribute('role', 'status'); d.innerHTML = '<span>Há uma versão nova do sistema.</span><button class="btn sm primary" data-act="app-atualizar">Atualizar</button>'; document.body.appendChild(d); } }).catch(() => {});

@@ -940,6 +940,7 @@ body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-pe
 .ch{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}.ch h1{margin:4px 0 0}.ch-v{display:flex;align-items:center;gap:14px;margin-bottom:14px}.ch-v small,.ch-l small{display:block;color:var(--muted);margin-top:2px}.ch-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.ch-b .btn{min-height:52px;justify-content:center}.ch-b .btn.primary{grid-column:1/-1;font-size:16px}
 .ch-l{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.ch-l>div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .dash-f{margin-bottom:18px}.dash-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}.dash-on{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-2);font-size:14px}.dash-x{margin-left:auto;font-weight:500}.pagehead>div:has(.dash-x){flex:1 1 auto}
+.filters select[data-f=cc]{max-width:240px}
 </style>
 </head>
 <body>
@@ -1678,14 +1679,19 @@ function viewDashboardBase() {
 }
 
 /* ---------- listas ---------- */
+/* centros de custo que existem na lista; maiúsculas e espaços diferentes contam como o mesmo */
+const SEM_CC = 'Sem centro de custo', ccK = x => norm(x).trim().replace(/\s+/g, ' ');
+const ccOps = l => { const m = new Map(); let sem = false; l.forEach(x => { const c = temCc(x).trim(); if (!c) sem = true; else if (!m.has(ccK(c))) m.set(ccK(c), c); }); return ['Todos', ...[...m.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')), ...(sem ? [SEM_CC] : [])]; };
+const ccOk = (x, v) => !v || v === 'Todos' || (v === SEM_CC ? !temCc(x).trim() : ccK(temCc(x)) === ccK(v));
 function listView(cfg) {
   F[cfg.id] = Object.assign({}, cfg.defaults, F[cfg.id]);
   const f = F[cfg.id];
+  cfg.filters.forEach(x => { if (x.name === 'cc' && !x.options.includes(f.cc)) f.cc = 'Todos'; });
   const ctl = x => {
     if (x.type === 'search') return `<div class="field grow"><span class="sr">${x.label}</span><label class="inp">${ico('search')}<input data-f="${x.name}" type="search" autocomplete="off" value="${esc(f[x.name] || '')}" placeholder="${esc(x.ph)}"></label></div>`;
     if (x.type === 'text') return `<label class="field"><span>${x.label}</span><input class="plain" data-f="${x.name}" type="search" autocomplete="off" value="${esc(f[x.name] || '')}" placeholder="${esc(x.ph)}" style="min-width:0;width:150px"></label>`;
     if (x.type === 'date') return `<label class="field"><span>${x.label}</span><input class="plain" data-f="${x.name}" type="date" value="${esc(f[x.name] || '')}" style="min-width:0;width:158px"></label>`;
-    return `<label class="field"><span>${x.label}</span><select data-f="${x.name}">${x.options.map(o => `<option${f[x.name] === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label>`;
+    return `<label class="field"><span>${x.label}</span><select data-f="${x.name}">${x.options.map(o => `<option${f[x.name] === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   };
   const controls = cfg.filters.map(ctl).join('');
   const html = pageHead(cfg.title, cfg.sub, cfg.actions) + (cfg.head ? cfg.head() : '') +
@@ -1706,6 +1712,7 @@ const viewVeiculos = () => listView({
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por placa, modelo ou condutor' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Em manutenção', 'Reserva', 'Inativo'] },
     { type:'select', name:'filial', label:'Filial', options:['Todos', ...FILIAIS, SEM_FIL] },
+    { type:'select', name:'cc', label:'Centro de custo', options:ccOps(VEH) },
     { type:'select', name:'posse', label:'Propriedade', options:['Todos', 'Próprio', 'Alugado'] },
     { type:'select', name:'ctr', label:'Contrato', options:['Todos', 'Vencido', 'Vence em 30 dias', 'Vence em 90 dias', 'Vigente'] },
     { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Com vencido', 'Vencem em breve', 'Em dia', 'Sem documentos', 'Sem arquivo anexado'] }],
@@ -1713,7 +1720,7 @@ const viewVeiculos = () => listView({
   match:(v, f, q) => {
     const c = v.condutorId ? condBy(v.condutorId).nome : ''; const w = worstDoc('veiculo', v.placa); const n = w ? nivel(diffDays(w.venc), w.tipo) : { cls:'ok' };
     return (!q || norm(v.placa + ' ' + v.marca + ' ' + v.modelo + ' ' + c + ' ' + (v.locadora || '')).includes(q.replace(/[^a-z0-9 ]/g, '')) || v.placa.includes(q.toUpperCase().replace(/[^A-Z0-9]/g, '')))
-      && (f.status === 'Todos' || v.status === f.status) && (f.filial === 'Todos' || filDe(v) === f.filial) && (f.posse === 'Todos' || v.posse === f.posse) && ctrOk(v, f.ctr)
+      && (f.status === 'Todos' || v.status === f.status) && (f.filial === 'Todos' || filDe(v) === f.filial) && ccOk(v, f.cc) && (f.posse === 'Todos' || v.posse === f.posse) && ctrOk(v, f.ctr)
       && (f.doc === 'Todos' || ((f.doc === 'Sem documentos' || f.doc === 'Sem arquivo anexado') && docSitOk('veiculo', v.placa, f.doc)) || (f.doc === 'Com vencido' && w && diffDays(w.venc) < 0) || (f.doc === 'Vencem em breve' && n.cls !== 'ok' && diffDays(w.venc) >= 0) || (f.doc === 'Em dia' && w && n.cls === 'ok'));
   },
   cols:[{ h:'Placa', f:v => plate(v.placa, true) }, { h:'Veículo', f:v => `${esc(v.marca)} ${esc(v.modelo)}<small>${esc(v.tipo)} · ${v.ano} · ${esc(v.cor)} · ${esc(v.comb)}</small>` },
@@ -1728,13 +1735,14 @@ const viewCondutores = () => listView({
   defaults:{ q:'', status:'Todos', cat:'Todos', cnh:'Todos', doc:'Todos' },
   filters:[{ type:'search', name:'q', label:'Buscar', ph:'Buscar por nome, CPF ou matrícula' },
     { type:'select', name:'status', label:'Situação', options:['Todos', 'Ativo', 'Férias', 'Afastado', 'Desligado'] },
+    { type:'select', name:'cc', label:'Centro de custo', options:ccOps(COND) },
     { type:'select', name:'cat', label:'Categoria CNH', options:['Todos', ...CAT_CNH] },
     { type:'select', name:'cnh', label:'CNH', options:['Todos', 'Vencida', 'Vence em breve', 'Em dia', 'Sem CNH'] },
     { type:'select', name:'doc', label:'Documentos', options:['Todos', 'Sem documentos', 'Sem arquivo anexado'] }],
   rows:() => COND, one:'condutor', many:'condutores',
   match:(c, f, q) => { const d = (f.q || '').replace(/\D/g, ''), tc = temData(c.cnhVenc), n = tc ? nivel(diffDays(c.cnhVenc), 'CNH') : { cls:'neutral' };
     return (!q || norm(c.nome + ' ' + c.matricula).includes(q) || (d.length >= 3 && c.cpf.replace(/\D/g, '').includes(d)))
-      && (f.status === 'Todos' || c.status === f.status) && (f.cat === 'Todos' || c.cnhCat === f.cat) && docSitOk('condutor', c.id, f.doc || 'Todos')
+      && (f.status === 'Todos' || c.status === f.status) && ccOk(c, f.cc) && (f.cat === 'Todos' || c.cnhCat === f.cat) && docSitOk('condutor', c.id, f.doc || 'Todos')
       && (f.cnh === 'Todos' || (f.cnh === 'Sem CNH' && !tc) || (tc && ((f.cnh === 'Vencida' && diffDays(c.cnhVenc) < 0) || (f.cnh === 'Vence em breve' && n.cls !== 'ok' && diffDays(c.cnhVenc) >= 0) || (f.cnh === 'Em dia' && n.cls === 'ok')))); },
   cols:[{ h:'Condutor', f:c => `<div class="who"><span class="avatar">${initials(c.nome)}</span><div>${esc(c.nome)}<small>${esc(c.cargo)}</small></div></div>` },
     { h:'Matrícula', f:c => esc(c.matricula) }, { h:'CPF', a:'num', f:c => esc(c.cpf) }, { h:'Centro de custo', f:c => esc(c.cc || '—') },

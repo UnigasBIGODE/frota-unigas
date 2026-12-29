@@ -956,7 +956,7 @@ body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-pe
 .ck-row .seg label>span::before{content:"✓";font-size:14px;font-weight:700}.ck-row .seg label:nth-child(2)>span::before{content:"✕"}.ck-row .seg label:nth-child(3)>span::before{content:"–"}
 .ck-row .seg label:nth-child(1) input:checked+span{background:var(--ok-bg);border-color:var(--ok);color:var(--ok-fg)}.ck-row .seg label:nth-child(2) input:checked+span{background:#c8160f;border-color:#c8160f;color:#fff}.ck-row .seg label:nth-child(3) input:checked+span{background:var(--neutral-bg);border-color:var(--muted);color:var(--ink)}
 .ck-row .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}.ck-live .ck-i{background:color-mix(in srgb,currentColor 14%,transparent)}
-@media(max-width:640px){.ck-row{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:16px 14px}.ck-row .nm{flex:none;align-items:flex-start;justify-content:space-between;font-size:15px;line-height:1.4}.ck-row .crit-tag{flex:none;margin-top:2px}.ck-row .seg{width:100%;gap:6px}.ck-row .seg label>span{min-height:50px;font-size:13px;padding:6px 4px;gap:5px}.ck-foto,.ck-note{flex:none}.ck-grp-h{flex-wrap:wrap}.ck-grp-h b{flex:1 1 150px}.ck-grp-h .btn{flex:1 1 100%;margin:4px 0 0;min-height:46px;justify-content:center;font-size:14.5px}.ch-b .btn{min-width:0;padding-left:10px;padding-right:10px}
+@media(max-width:640px){.ck-row{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:16px 14px}.ck-row .nm{flex:none;align-items:flex-start;justify-content:space-between;font-size:15px;line-height:1.4}.ck-row .crit-tag{flex:none;margin-top:2px}.ck-row .seg{width:100%;gap:6px;grid-template-columns:.85fr 1fr 1.15fr}.ck-row .seg label>span{min-height:58px;font-size:12px;padding:7px 2px;gap:4px;flex-direction:column;white-space:nowrap}.ck-row .seg label>span::before{line-height:1}.ck-foto,.ck-note{flex:none}.ck-grp-h{flex-wrap:wrap}.ck-grp-h b{flex:1 1 150px}.ck-grp-h .btn{flex:1 1 100%;margin:4px 0 0;min-height:46px;justify-content:center;font-size:14.5px}.ch-b .btn{min-width:0;padding-left:10px;padding-right:10px}
 .modal-actions:has(button[type=submit]) .btn{min-height:48px;flex:1 1 auto;justify-content:center}.comb-why{overflow-wrap:anywhere;min-width:0;white-space:normal}}
 .modal form[data-form=checklist] .modal-actions{background:var(--card-solid)!important;border-top:1px solid var(--line);margin-left:-4px;margin-right:-4px;padding:12px 4px;-webkit-backdrop-filter:none;backdrop-filter:none}html.dark .ck-grp-h .gi{background:rgb(255 90 80/16%);color:#ff8a80}
 @media(max-width:640px){.ck-legend{gap:4px 10px;font-size:11.5px}.ck-legend span::before{width:7px;height:7px;margin-right:4px}.ck-live{padding:10px 12px}}
@@ -1308,7 +1308,7 @@ const CHK_GRUPOS = [{ n:'1. Inspeção do veículo', ic:'check', itens:[
   '1.19 Limpador de para-brisa (palhetas e reservatório)',
   CK_CARR,
   '1.21 O veículo possui controle de torque aplicado em todas as rodas e estão alinhados conforme orientação?'] }];
-const CK_DICA = { '1.8 Acúmulo de sujeira na parte externa do veículo (compromete a imagem Unigás)':'“Atende” = veículo limpo', [CK_FOTO]:'Tire a foto pelo celular ou escolha o arquivo', [CK_CARR]:'Responda só se o veículo estiver com carretinha' };
+const CK_DICA = { '1.8 Acúmulo de sujeira na parte externa do veículo (compromete a imagem Unigás)':'“Atende” = veículo limpo', [CK_CARR]:'Responda só se o veículo estiver com carretinha' };
 /* checklists feitos antes de 29/12/2026 (sem mod) continuam abrindo com as perguntas da época */
 const CHK_GRUPOS_V1 = [
   { n:'Documentação', ic:'file', itens:['Documentos a bordo','CNH do condutor válida','Licenciamento (CRLV) em dia'] },
@@ -2355,7 +2355,7 @@ function modalChecklist(placa, tp, cond) {
   const p = placa || VEH[0].placa; let idx = 0;
   const grupos = CHK_GRUPOS.map(g => { const ini = idx;
     const linhas = g.itens.map(it => { const i = idx++; const cr = CHK_CRIT.has(it), na = it === CK_CARR;
-      return `<div class="ck-row" data-i="${i}"><span class="nm"><span>${esc(it)}${CK_DICA[it] ? `<small class="ck-dica">${esc(CK_DICA[it])}</small>` : ''}</span>${cr ? '<span class="crit-tag" title="Se não atender, o veículo não deve sair">Crítico</span>' : ''}</span><span class="seg"><label><input type="radio" name="it${i}" value="s"${na ? '' : ' checked'}><span>Atende</span></label><label><input type="radio" name="it${i}" value="n"><span>Não atende</span></label><label><input type="radio" name="it${i}" value="na"${na ? ' checked' : ''}><span>Não se aplica</span></label></span>${it === CK_FOTO ? '<div class="ck-foto"><input class="plain" name="fotoEtq" type="file" accept="image/*" aria-label="Foto da etiqueta de revisão"></div>' : ''}
+      return `<div class="ck-row" data-i="${i}"><span class="nm"><span>${esc(it)}${CK_DICA[it] ? `<small class="ck-dica">${esc(CK_DICA[it])}</small>` : ''}</span>${cr ? '<span class="crit-tag" title="Se não atender, o veículo não deve sair">Crítico</span>' : ''}</span><span class="seg"><label><input type="radio" name="it${i}" value="s"${na ? '' : ' checked'}><span>Atende</span></label><label><input type="radio" name="it${i}" value="n"><span>Não atende</span></label><label><input type="radio" name="it${i}" value="na"${na ? ' checked' : ''}><span>Não se aplica</span></label></span>
         <div class="ck-note" hidden><input class="plain" name="nt${i}" placeholder="O que foi encontrado? (ex.: pneu dianteiro careca)"></div></div>`; }).join('');
     return `<div class="ck-grp"><div class="ck-grp-h"><span class="gi">${ico(g.ic)}</span><b>${esc(g.n)}</b><small>${g.itens.length} itens</small><button type="button" class="btn sm" data-act="ck-grp" data-a="${ini}" data-b="${idx - 1}">${ico('ok')}Tudo atende</button></div><div class="ck-list">${linhas}</div></div>`; }).join('');
   openModal(`<h2>Novo checklist</h2><p class="sub" style="margin:-6px 0 4px">Inspeção do veículo antes da saída ou na volta. ${CHK_ITENS.length} itens.</p><form data-form="checklist" novalidate><div class="form-grid">
@@ -2378,7 +2378,7 @@ function ckToggle() {
   const f = $('#modal-root form[data-form="checklist"]'); if (!f) return;
   let ok = 0, no = 0, na = 0, crit = [];
   CHK_ITENS.forEach((it, i) => { const v = f.elements['it' + i].value, row = f.querySelector(`.ck-row[data-i="${i}"]`); if (v === 'n') { no++; if (CHK_CRIT.has(it)) crit.push(it); } else if (v === 'na') na++; else ok++;
-    if (row) { const ft = row.querySelector('.ck-foto'); if (ft) ft.hidden = v !== 's'; row.classList.toggle('bad', v === 'n'); row.querySelector('.ck-note').hidden = v !== 'n'; } });
+    if (row) { row.classList.toggle('bad', v === 'n'); row.querySelector('.ck-note').hidden = v !== 'n'; } });
   $('#f-fotos-l').textContent = no ? 'Fotos do problema (obrigatório: há item que não atende)' : 'Outras fotos (opcional)'; $('#f-fotos-l').style.color = no ? 'var(--crit-fg)' : '';
   const live = $('#ck-live'), cls = crit.length ? 'crit' : no ? 'warn' : '';
   live.className = 'ck-live ' + cls;
@@ -3175,10 +3175,8 @@ function salvarExtra(f, d) {
     const itens = CHK_ITENS.filter((_, i) => d['it' + i] === 'n');
     if (itens.length && !(d.obs || '').trim() && !itens.every(it => (d['nt' + CHK_ITENS.indexOf(it)] || '').trim())) { err.textContent = 'Descreva o que não atende: preencha a nota de cada item ou as observações gerais.'; return true; }
     if (itens.length && !filesOf(f, 'fotos').length) { err.textContent = 'Anexe ao menos uma foto: há item que não atende.'; return true; }
-    if (d['it' + CHK_ITENS.indexOf(CK_FOTO)] === 's' && !filesOf(f, 'fotoEtq').length) { err.textContent = 'Item 1.11: anexe a foto da etiqueta de revisão, ou marque “Não atende” se o veículo não tiver a etiqueta.'; return true; }
-    const etq = d['it' + CHK_ITENS.indexOf(CK_FOTO)] === 's' ? registrarArquivos(filesOf(f, 'fotoEtq'), { placa:d.placa, cat:'Checklists' }) : [];
-    const anexos = [...etq, ...registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Checklists' })];
-    CHECK.unshift({ ...(isCond() ? { origem:'condutor', visto:false } : {}), mod:2, fotoEtq:etq[0] || null, id:'k' + nid(CHECK.length + HID.CHECK.length + 100 + ckSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo:d.tipo, resultado:ckResultado(itens), itens, na:CHK_ITENS.filter((_, i) => d['it' + i] === 'na'), notas:Object.fromEntries(itens.map(it => [it, (d['nt' + CHK_ITENS.indexOf(it)] || '').trim()]).filter(x => x[1])), hora:d.hora || '', comb:d.comb || '', km, obs:(d.obs || '').trim(), anexos });
+    const anexos = registrarArquivos(filesOf(f, 'fotos'), { placa:d.placa, cat:'Checklists' });
+    CHECK.unshift({ ...(isCond() ? { origem:'condutor', visto:false } : {}), mod:2, id:'k' + nid(CHECK.length + HID.CHECK.length + 100 + ckSeq++), placa:d.placa, condutorId:d.condutorId, data, tipo:d.tipo, resultado:ckResultado(itens), itens, na:CHK_ITENS.filter((_, i) => d['it' + i] === 'na'), notas:Object.fromEntries(itens.map(it => [it, (d['nt' + CHK_ITENS.indexOf(it)] || '').trim()]).filter(x => x[1])), hora:d.hora || '', comb:d.comb || '', km, obs:(d.obs || '').trim(), anexos });
     if (PEND_USO && PEND_USO.placa === d.placa && PEND_USO.tipo === d.tipo) { const u = USO.find(x => x.id === PEND_USO.id); if (u) u[d.tipo === 'Saída' ? 'ckSaida' : 'ckRet'] = CHECK[0].id; }
     subirKm(d.placa, km);
     let extra = '';

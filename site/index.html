@@ -939,6 +939,7 @@ body[data-perfil=condutor] .app{grid-template-columns:minmax(0,1fr)}body[data-pe
 [hidden]#usr-cond,[hidden]#usr-cpf,[hidden]#usr-fil{display:none!important}
 .ch{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}.ch h1{margin:4px 0 0}.ch-v{display:flex;align-items:center;gap:14px;margin-bottom:14px}.ch-v small,.ch-l small{display:block;color:var(--muted);margin-top:2px}.ch-b{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}.ch-b .btn{min-height:52px;justify-content:center}.ch-b .btn.primary{grid-column:1/-1;font-size:16px}
 .ch-l{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.ch-l>div:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.dash-f{margin-bottom:18px}.dash-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}.dash-on{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-2);font-size:14px}.dash-x{margin-left:auto;font-weight:500}.pagehead>div:has(.dash-x){flex:1 1 auto}
 </style>
 </head>
 <body>
@@ -1340,6 +1341,7 @@ const carrBy = p => CARR.find(c => c.placa === p);
 const ownerLabel = d => d.dono === 'carretinha' ? `${d.ref} · Carretinha${carrBy(d.ref) && carrBy(d.ref).modelo ? ' ' + carrBy(d.ref).modelo : ''}` : d.dono === 'veiculo' ? `${d.ref} · ${vehBy(d.ref).marca} ${vehBy(d.ref).modelo}` : condBy(d.ref).nome;
 const ownerHash = d => d.dono === 'carretinha' ? '#carretinha-' + d.ref : d.dono === 'veiculo' ? '#veiculo-' + d.ref : '#condutor-' + d.ref;
 function prazos() {
+  if (DCACHE && DCACHE.prazos) return DCACHE.prazos.slice();
   const out = DOCS.map(d => {
     const v = d.dono === 'veiculo' ? vehBy(d.ref) : VEH.find(x => x.condutorId === d.ref);
     const c = d.dono === 'condutor' ? condBy(d.ref) : (v && v.condutorId ? condBy(v.condutorId) : null);
@@ -1556,13 +1558,25 @@ const F = {};          // filtros por tela
 let LIST = null;       // tela de lista ativa
 const TAB = { key:null, cur:'Resumo' };
 
-function viewDashboard() {
+function dashHello() { const pz = prazos(), h = new Date().getHours(), sa = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', P = o => `data-preset='${JSON.stringify(o)}'`;
+    const it = [
+      [pz.filter(p => p.dias < 0).length, 'crit', 'file', 'documentos, contratos ou manutenções vencidos', '#alertas', { alertas:{ sit:'Vencido' } }],
+      [pz.filter(p => p.tipo === 'Prazo de multa' && p.dias <= 7).length, 'serious', 'fine', 'prazos de multa vencem em até 7 dias (indicar condutor ou defender)', '#multas', { multas:{ prz:'Vence em 15 dias' } }],
+      [MULTAS.filter(m => multaAlug(m) && !m.locNotif && m.status === 'Pendente').length, 'serious', 'fine', 'multas de veículo alugado sem aviso à locadora', '#multas', { multas:{ prz:'Locadora não notificada' } }],
+      [pz.filter(p => p.tipo === 'Contrato de locação' && p.dias >= 0 && p.dias <= 30).length, 'warn', 'cal', 'contratos de locação terminam em até 30 dias', '#veiculos', { veiculos:{ posse:'Alugado', ctr:'Vence em 30 dias' } }],
+      [USO.filter(u => !u.retorno && diffDays(u.saida) < 0).length, 'warn', 'road', 'veículos saíram antes de hoje e não voltaram', '#uso', { uso:{ st:'Em uso' } }],
+      [CHECK.filter(c => c.resultado === 'Reprovado' && -diffDays(c.data) <= 7).length, 'crit', 'check', 'checklists reprovados nos últimos 7 dias', '#checklists', { checklists:{ resultado:'Reprovado' } }]].filter(x => x[0] > 0);
+    return `<section class="hello"><div class="hello-t"><h2>${sa}!</h2><p>${it.length ? 'O que precisa da sua atenção hoje:' : 'Nada urgente por enquanto. Bom trabalho!'}</p></div>
+      <div class="att">${it.map(x => `<a class="att-i ${x[1]}" href="${x[4]}" ${P(x[5])}><span class="att-ic">${ico(x[2])}</span><b class="num">${x[0]}</b><span>${x[3]}</span>${ico('arrow')}</a>`).join('') || `<div class="att-ok">${ico('ok')}Documentos, multas, contratos e checklists sem pendências urgentes.</div>`}</div>
+      <div class="qa" aria-label="Ações rápidas">${[['uso-saida', 'road', 'Registrar saída'], ['ck-novo', 'check', 'Novo checklist'], ['multa-novo', 'fine', 'Registrar multa'], ['man-novo', 'wrench', 'Nova manutenção'], ['oc-novo', 'tri', 'Registrar ocorrência']].map(a => `<button class="qa-b" data-act="${a[0]}"><span>${ico(a[1])}</span>${a[2]}</button>`).join('')}</div></section>`; }
+const viewDashboard = () => { DASHCC = [...new Set([...VEH.map(areaDe), ...COND.map(areaCond)])].sort((a, b) => a === SEM_AREA ? 1 : b === SEM_AREA ? -1 : a.localeCompare(b, 'pt-BR')); const cc = dashF().cc; if (cc !== 'Todas' && !DASHCC.includes(cc)) dashF().cc = 'Todas'; return comDash(() => ({ html:dashBotoes(viewDashboardBase().html) })); };
+function viewDashboardBase() {
   const alertas = alertasAtivos(); const ths_ = thsTodos();
   const docsV = DOCS.filter(d => diffDays(d.venc) < 0).length;
   const docsP = DOCS.filter(d => { const x = diffDays(d.venc); return x >= 0 && nivel(x, d.tipo).cls !== 'ok'; }).length;
   const multasP = MULTAS.filter(m => m.status === 'Pendente'); const valorP = multasP.reduce((s, m) => s + m.valor, 0);
   const manP = MANUT.filter(m => m.status !== 'Concluída'); const atras = manP.filter(m => m.status === 'Atrasada').length;
-  const ckMes = CHECK.filter(c => c.data.getMonth() === TODAY.getMonth() && c.data.getFullYear() === TODAY.getFullYear());
+  const ckMes = DASHP ? CHECK : CHECK.filter(c => c.data.getMonth() === TODAY.getMonth() && c.data.getFullYear() === TODAY.getFullYear());
   const ckOk = ckMes.length ? Math.round(100 * ckMes.filter(c => c.resultado === 'Conforme').length / ckMes.length) : 0;
   const condAtivos = COND.filter(c => c.status === 'Ativo').length;
   const vAtivos = VEH.filter(v => v.status === 'Ativo').length, vMan = VEH.filter(v => v.status === 'Em manutenção').length;
@@ -1576,7 +1590,7 @@ function viewDashboard() {
     ${kpi('#alertas', 'warn', 'cal', 'A vencer (em alerta)', num(docsP), 'documentos, CNHs e cursos', preset({ alertas:{ sit:'A vencer' } }))}
     ${kpi('#multas', 'serious', 'fine', 'Multas pendentes', num(multasP.length), `${brl(valorP)} em aberto`, preset({ multas:{ status:'Pendente' } }))}
     ${kpi('#manutencoes', 'warn', 'wrench', 'Manutenções pendentes', num(manP.length), `${atras} atrasada${atras === 1 ? '' : 's'}`, preset({ manutencoes:{ status:'Pendentes' } }))}
-    ${kpi('#checklists', 'ok', 'check', 'Checklists no mês', num(ckMes.length), `${ckOk}% sem pendências`, preset({ checklists:{} }))}
+    ${kpi('#checklists', 'ok', 'check', DASHP ? 'Checklists no período' : 'Checklists no mês', num(ckMes.length), `${ckOk}% sem pendências`, preset({ checklists:{} }))}
   </section>`;
 
   // Vencimentos por faixa
@@ -1587,7 +1601,8 @@ function viewDashboard() {
   buckets.forEach(b => b.tip = `${b.label}: ${b.value} prazo${b.value === 1 ? '' : 's'}`);
 
   // Multas por mês (6 meses)
-  const mp = []; for (let i = 5; i >= 0; i--) { const d = new Date(TODAY.getFullYear(), TODAY.getMonth() - i, 1);
+  const mFim = DASHP ? DASHP.ate : TODAY, nMes = DASHP ? Math.min(12, (mFim.getFullYear() - DASHP.de.getFullYear()) * 12 + mFim.getMonth() - DASHP.de.getMonth() + 1) : 6;
+  const mp = []; for (let i = nMes - 1; i >= 0; i--) { const d = new Date(mFim.getFullYear(), mFim.getMonth() - i, 1);
     const l = MULTAS.filter(m => m.data.getMonth() === d.getMonth() && m.data.getFullYear() === d.getFullYear());
     mp.push({ label:MESES[d.getMonth()].slice(0, 3), value:l.length, tip:`${MESES[d.getMonth()]}: ${l.length} multa${l.length === 1 ? '' : 's'} · ${brl(l.reduce((s, m) => s + m.valor, 0))}` }); }
 
@@ -1597,7 +1612,8 @@ function viewDashboard() {
     return { label:f, parts:SV.map(([n, c]) => ({ v:vs.filter(v => v.status === n).length, color:c, name:n })), tip:`${f}: ` + SV.map(([n]) => `${vs.filter(v => v.status === n).length} ${n.toLowerCase()}`).join(', ') }; });
 
   // Checklists por semana
-  const sem = []; for (let w = 7; w >= 0; w--) { const l = CHECK.filter(c => Math.floor(-diffDays(c.data) / 7) === w);
+  const w0 = DASHP ? Math.max(0, Math.floor(-diffDays(DASHP.ate) / 7)) : 0, w1 = DASHP ? Math.max(w0, Math.min(w0 + 11, Math.floor(-diffDays(DASHP.de) / 7))) : 7;
+  const sem = []; for (let w = w1; w >= w0; w--) { const l = CHECK.filter(c => Math.floor(-diffDays(c.data) / 7) === w);
     const ok = l.filter(c => c.resultado === 'Conforme').length, bad = l.length - ok; const ini = addDays(-(w * 7 + 6));
     sem.push({ label:ini.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }), parts:[{ v:ok, color:'var(--s1)' }, { v:bad, color:'var(--s2)' }],
       tip:`Semana de ${fmt(ini)}: ${ok} conforme${ok === 1 ? '' : 's'}, ${bad} com pendências` }); }
@@ -1607,18 +1623,9 @@ function viewDashboard() {
 
   const html = `
   ${pageHead('Dashboard', `Visão geral da frota · ${TODAY.toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long', year:'numeric' })}`,
-    expBtns('dash', '', ['pdf']) + `<button class="btn" data-act="novo-condutor">${ico('plus')}Novo condutor</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`)}
-  ${(() => { const pz = prazos(), h = new Date().getHours(), sa = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite', P = o => `data-preset='${JSON.stringify(o)}'`;
-    const it = [
-      [pz.filter(p => p.dias < 0).length, 'crit', 'file', 'documentos, contratos ou manutenções vencidos', '#alertas', { alertas:{ sit:'Vencido' } }],
-      [pz.filter(p => p.tipo === 'Prazo de multa' && p.dias <= 7).length, 'serious', 'fine', 'prazos de multa vencem em até 7 dias (indicar condutor ou defender)', '#multas', { multas:{ prz:'Vence em 15 dias' } }],
-      [MULTAS.filter(m => multaAlug(m) && !m.locNotif && m.status === 'Pendente').length, 'serious', 'fine', 'multas de veículo alugado sem aviso à locadora', '#multas', { multas:{ prz:'Locadora não notificada' } }],
-      [pz.filter(p => p.tipo === 'Contrato de locação' && p.dias >= 0 && p.dias <= 30).length, 'warn', 'cal', 'contratos de locação terminam em até 30 dias', '#veiculos', { veiculos:{ posse:'Alugado', ctr:'Vence em 30 dias' } }],
-      [USO.filter(u => !u.retorno && diffDays(u.saida) < 0).length, 'warn', 'road', 'veículos saíram antes de hoje e não voltaram', '#uso', { uso:{ st:'Em uso' } }],
-      [CHECK.filter(c => c.resultado === 'Reprovado' && -diffDays(c.data) <= 7).length, 'crit', 'check', 'checklists reprovados nos últimos 7 dias', '#checklists', { checklists:{ resultado:'Reprovado' } }]].filter(x => x[0] > 0);
-    return `<section class="hello"><div class="hello-t"><h2>${sa}!</h2><p>${it.length ? 'O que precisa da sua atenção hoje:' : 'Nada urgente por enquanto. Bom trabalho!'}</p></div>
-      <div class="att">${it.map(x => `<a class="att-i ${x[1]}" href="${x[4]}" ${P(x[5])}><span class="att-ic">${ico(x[2])}</span><b class="num">${x[0]}</b><span>${x[3]}</span>${ico('arrow')}</a>`).join('') || `<div class="att-ok">${ico('ok')}Documentos, multas, contratos e checklists sem pendências urgentes.</div>`}</div>
-      <div class="qa" aria-label="Ações rápidas">${[['uso-saida', 'road', 'Registrar saída'], ['ck-novo', 'check', 'Novo checklist'], ['multa-novo', 'fine', 'Registrar multa'], ['man-novo', 'wrench', 'Nova manutenção'], ['oc-novo', 'tri', 'Registrar ocorrência']].map(a => `<button class="qa-b" data-act="${a[0]}"><span>${ico(a[1])}</span>${a[2]}</button>`).join('')}</div></section>`; })()}
+    expBtns('dash') + `<button class="btn" data-act="novo-condutor">${ico('plus')}Novo condutor</button><button class="btn primary" data-act="novo-veiculo">${ico('plus')}Novo veículo</button>`)}
+  ${dashBarra()}
+  ${DCACHE ? DCACHE.hello : dashHello()}
   <section class="card quick" aria-label="Consulta rápida">
     <div><h2>${ico('car')} Consultar veículo</h2><p class="sub">Digite a placa para abrir o cadastro completo.</p>
       ${searchBox('veic', 'Placa, ex.: ' + (VEH[0] ? VEH[0].placa : 'ABC1D23'), 'q-veic')}
@@ -1627,9 +1634,10 @@ function viewDashboard() {
       ${searchBox('cond', 'Nome, CPF ou matrícula', 'q-cond')}
       <div class="try">Experimente: ${COND.slice(0, 3).map(c => `<a href="#condutor-${c.id}">${c.matricula}</a>`).join('')}</div></div>
   </section>
-  ${avisosCard()}
+  ${DCACHE ? DCACHE.avisos : avisosCard()}
   ${kpis}
   ${combSec(false)}
+  ${dashAreaCard()}
   <section class="grid">${(() => { const ativos = VEH.filter(v => v.status !== 'Inativo').map(v => ({ v, s:saudeVeic(v.placa).total })); const med = ativos.length ? Math.round(ativos.reduce((a, b) => a + b.s, 0) / ativos.length) : 0, t = tomScore(med);
     const piores = [...ativos].sort((a, b) => a.s - b.s).slice(0, 5);
     return `<div class="card"><h2>Saúde da frota</h2><p class="sub">Nota média dos veículos (documentos, manutenção, checklist e multas)</p><div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">${ring(med, `var(--${t === 'ok' ? 'ok' : t === 'warn' ? 'warn' : 'crit'})`, 120, med + '<small>média</small>')}
@@ -1652,11 +1660,11 @@ function viewDashboard() {
       <div class="worst">${rec.map(u => `<div class="wr loc"><div class="lc"><b>${u.placa} · ${esc(condBy(u.condutorId).nome)}</b><small>${fmt(u.retorno)} ${u.hRet} · ${esc(u.destino)}</small></div><b class="lv">${num(kmRod(u))} km</b></div>`).join('')}</div></div></section>`; })()}
   <section class="grid">
     <div class="card"><h2>Prazos por faixa de vencimento</h2><p class="sub">Documentos, CNHs, cursos e manutenções programadas</p>${barChart(buckets, 'Quantidade de prazos por faixa de vencimento')}</div>
-    <div class="card"><h2>Multas nos últimos 6 meses</h2><p class="sub">Quantidade de infrações por mês</p>${lineChart(mp, 'Multas por mês nos últimos seis meses', 'var(--s1)')}</div>
+    <div class="card"><h2>${DASHP ? 'Multas por mês' : 'Multas nos últimos 6 meses'}</h2><p class="sub">Quantidade de infrações por mês</p>${lineChart(mp, 'Multas por mês nos últimos seis meses', 'var(--s1)')}</div>
   </section>
   <section class="grid">
     <div class="card"><div class="pagehead" style="margin-bottom:8px"><div><h2>Frota por filial</h2><p class="sub" style="margin:2px 0 0">Veículos por situação</p></div><button class="btn sm" data-act="fil-org">Organizar filiais</button></div>${legend(SV.map(([n, c]) => ({ name:n, color:c })))}${stackedH(fil, 'Veículos por filial e situação')}</div>
-    <div class="card"><h2>Checklists por semana</h2><p class="sub">Últimas 8 semanas</p>${legend([{ name:'Conforme', color:'var(--s1)' }, { name:'Com pendências', color:'var(--s2)' }])}${stackedV(sem, 'Checklists por semana, conformes e com pendências')}</div>
+    <div class="card"><h2>Checklists por semana</h2><p class="sub">${w1 - w0 + 1 === 1 ? '1 semana' : (DASHP ? '' : 'Últimas ') + (w1 - w0 + 1) + ' semanas'}</p>${legend([{ name:'Conforme', color:'var(--s1)' }, { name:'Com pendências', color:'var(--s2)' }])}${stackedV(sem, 'Checklists por semana, conformes e com pendências')}</div>
   </section>
   <section class="grid">
     <div class="card"><h2>Atenção imediata</h2><p class="sub">Vencidos e próximos do vencimento</p>
@@ -1983,7 +1991,7 @@ const ring = (pct, cor, tam, centro) => { const r = 34, len = +(2 * Math.PI * r)
   return `<span class="ring" style="width:${tam}px;height:${tam}px"><svg viewBox="0 0 80 80" width="${tam}" height="${tam}"><circle class="trk" cx="40" cy="40" r="${r}" fill="none" stroke-width="8"/><circle class="prg" cx="40" cy="40" r="${r}" fill="none" stroke-width="8" stroke="${cor}" style="--len:${len};--off:${off}"/></svg><b>${centro}</b></span>`; };
 const tomScore = s => s >= 80 ? 'ok' : s >= 60 ? 'warn' : 'crit';
 const barra = (pct, tom) => `<div class="bar-track ${tom || tomScore(pct)}"><i style="width:${Math.max(3, Math.min(100, pct))}%"></i></div>`;
-function saudeVeic(p) {
+function saudeVeic(p) { if (DCACHE && DCACHE.saude[p]) return DCACHE.saude[p];
   const docs = docsOf('veiculo', p), mu = MULTAS.filter(m => m.placa === p && m.status === 'Pendente'), ck = CHECK.filter(c => c.placa === p).sort((a, b) => b.data - a.data), mn = MANUT.filter(m => m.placa === p);
   const venc = docs.filter(d => diffDays(d.venc) < 0).length, prox = docs.filter(d => { const x = diffDays(d.venc); return x >= 0 && nivel(x, d.tipo).cls !== 'ok'; }).length;
   const sd = !docs.length ? 50 : Math.max(0, 100 - venc * 45 - prox * 15), atr = mn.filter(m => m.status === 'Atrasada').length, sm = Math.max(0, 100 - atr * 40);
@@ -2736,7 +2744,7 @@ function combDados(de, ate, por) {
   const S = f => L.reduce((s, e) => s + f(e), 0);
   return { L, dias, dequem, km:S(e => e.km), kmF:S(e => e.kmF), val:S(e => e.val), lit:S(e => e.lit), n:S(e => e.n), nF:S(e => e.nF), valF:S(e => e.valF), rk:(k => k ? S(e => e.kR ? e.valK : e.km && e.val ? e.val : 0) / k : 0)(S(e => e.kR || (e.val ? e.km : 0))), kl:(l => l ? S(e => e.kR || (e.lit ? e.km : 0)) / l : 0)(S(e => e.kR ? e.litK : e.km ? e.lit : 0)), custoF:S(e => e.custoF), ver:L.filter(e => e.why.length).length };
 }
-const combPer = () => { const f = F.comb = Object.assign({ per:'Últimos 30 dias', por:'Veículos' }, F.comb), h = new Date(TODAY); if (f.per === 'Este mês') return { de:new Date(h.getFullYear(), h.getMonth(), 1), ate:h, f }; if (f.per === 'Mês passado') return { de:new Date(h.getFullYear(), h.getMonth() - 1, 1), ate:new Date(h.getFullYear(), h.getMonth(), 0), f }; return { de:addDays(f.per === 'Últimos 7 dias' ? -6 : f.per === 'Últimos 90 dias' ? -89 : -29), ate:h, f }; };
+const combPer = () => { const f = F.comb = Object.assign({ per:'Últimos 30 dias', por:'Veículos' }, F.comb), h = new Date(TODAY); if (DASHP) return { de:DASHP.de, ate:DASHP.ate, f }; if (f.per === 'Este mês') return { de:new Date(h.getFullYear(), h.getMonth(), 1), ate:h, f }; if (f.per === 'Mês passado') return { de:new Date(h.getFullYear(), h.getMonth() - 1, 1), ate:new Date(h.getFullYear(), h.getMonth(), 0), f }; return { de:addDays(f.per === 'Últimos 7 dias' ? -6 : f.per === 'Últimos 90 dias' ? -89 : -29), ate:h, f }; };
 function combChart(dias) { const T = Object.keys(dias), W = 760, l = 58, iw = W - l - 6, st = iw / T.length, bw = Math.max(2, Math.min(20, st * .7)); let g = '';
   [['km', 'Km rodados', 20, 100, v => num(Math.round(v)) + ' km'], ['val', 'Combustível (R$)', 160, 80, brl]].forEach(([k, nome, y0, h, tx]) => { const mx = Math.max(...T.map(t => dias[t][k])) || 1;
     g += `<text x="${l}" y="${y0 - 8}" class="lbl">${nome}</text><text x="${l - 6}" y="${y0 + 6}" class="lbl" text-anchor="end">${num(Math.round(mx))}</text><text x="${l - 6}" y="${y0 + h}" class="lbl" text-anchor="end">0</text><line x1="${l}" x2="${W - 6}" y1="${y0 + h}" y2="${y0 + h}" stroke="var(--line)"/>`;
@@ -2747,7 +2755,7 @@ function combChart(dias) { const T = Object.keys(dias), W = 760, l = 58, iw = W 
 const combNome = (e, c) => c ? (/^nome:/.test(e.k) ? impNome(e.k.slice(5)) : e.k ? condBy(e.k).nome : 'Sem condutor definido') : e.k;
 function combSec(full) { const { de, ate, f } = combPer(), c = f.por === 'Colaboradores', D = combDados(de, ate, f.por), pode = podeEscrever('KMDIA'), sel = (k, ops) => `<select data-comb="${k}">${optL(ops, f[k])}</select>`;
   const bt = `<button class="btn" data-act="ab-import">${ico('down')}Importar planilha</button><button class="btn primary" data-act="ab-novo">${ico('plus')}Registrar abastecimento</button>`;
-  const cab = `<div class="pagehead" style="margin-bottom:0"><div><h2>Km rodado × combustível</h2><p class="sub" style="margin:2px 0 0">${fmt(de)} a ${fmt(ate)}: quem rodou, quanto gastou e se faz sentido</p></div><div class="comb-ctl"><label class="field"><span>Período</span>${sel('per', ['Últimos 7 dias', 'Últimos 30 dias', 'Últimos 90 dias', 'Este mês', 'Mês passado'])}</label><label class="field"><span>Ver por</span>${sel('por', ['Veículos', 'Colaboradores'])}</label>${full ? '' : '<a class="btn" href="#combustivel">Ver tudo</a>'}</div></div>`;
+  const cab = `<div class="pagehead" style="margin-bottom:0"><div><h2>Km rodado × combustível</h2><p class="sub" style="margin:2px 0 0">${fmt(de)} a ${fmt(ate)}: quem rodou, quanto gastou e se faz sentido</p></div><div class="comb-ctl">${DASHP ? '' : `<label class="field"><span>Período</span>${sel('per', ['Últimos 7 dias', 'Últimos 30 dias', 'Últimos 90 dias', 'Este mês', 'Mês passado'])}</label>`}<label class="field"><span>Ver por</span>${sel('por', ['Veículos', 'Colaboradores'])}</label>${full ? '' : '<a class="btn" href="#combustivel">Ver tudo</a>'}</div></div>`;
   const av = semBanco('ABAST') ? '<div class="aviso">Para guardar km e abastecimentos, o administrador precisa publicar a versão nova do <b>Banco.gs</b> no Apps Script e recarregar esta página.</div>' : '';
   if (!D.L.length) return `<section class="card comb-sec">${cab}${av}<div class="empty">Ainda não há km nem abastecimento neste período.<br>Importe a planilha do rastreador (km por dia) e a do cartão ou posto (abastecimentos), ou registre um a um.${full ? '' : `<div class="modal-actions" style="justify-content:center">${bt}</div>`}</div></section>`;
   const chip = (a, b, x) => `<div class="chip"><span>${a}</span><strong style="font-size:21px">${b}</strong><small>${x}</small></div>`, L = full ? D.L : D.L.slice(0, 8), tr = '<span style="color:var(--muted)">—</span>';
@@ -2845,6 +2853,73 @@ function modalFiliais() { const SG = filDoCartao(), sg = (t, x) => { const f = S
     <h3 style="margin:14px 0 8px">Veículos</h3>${bloco('V', grupos([...VEH, ...HID.VEH], v => v.filial || SEM_FIL), k => FILIAIS.includes(k) || k === SEM_FIL ? k : 'Hoje em “' + k + '”', 'veículo')}
     <h3 style="margin:18px 0 8px">Condutores</h3>${bloco('C', grupos([...COND, ...HID.COND], c => c.filial || c.cidade || SEM_FIL), k => FILIAIS.includes(k) || k === SEM_FIL ? k : 'Hoje em “' + k + '”', 'condutor')}
     <div class="aviso">Usuários com acesso limitado a uma filial antiga precisam ser ajustados em <b>Usuários e acesso</b>, senão deixam de ver os cadastros que mudarem.</div><div class="modal-actions"><button class="btn" data-act="close-modal">Cancelar</button><button class="btn primary" data-act="fil-org-ok">Salvar</button></div>`, true); }
+
+/* =====================================================================
+   Filtros e Excel do Dashboard
+   Os quadros são calculados com as listas já filtradas e, no fim, tudo volta ao lugar (comDash).
+   Período vale para o que acontece no tempo (multas, checklists, manutenções, uso, km e combustível);
+   documentos, contratos, saúde e pendências do dia são sempre de hoje.
+   ===================================================================== */
+let DASHP = null, DCACHE = null;
+const SEM_AREA = 'Sem área', temCc = x => x && x.cc && x.cc !== '—' ? x.cc : '', areaDe = v => temCc(v) || (v.condutorId ? temCc(condBy(v.condutorId)) : '') || SEM_AREA, areaCond = c => temCc(c) || SEM_AREA;
+const DASH_PER = ['Padrão de cada quadro', 'Este mês', 'Mês passado', 'Últimos 30 dias', 'Últimos 90 dias', 'Este ano', 'Escolher datas'];
+const dashF = () => F.dash = Object.assign({ per:DASH_PER[0], de:'', ate:'', cc:'Todas', posse:'Todas', sit:'Todas' }, F.dash);
+function dashRange() { const f = dashF(), h = new Date(TODAY), y = h.getFullYear(), m = h.getMonth(); switch (f.per) { case 'Este mês': return { de:new Date(y, m, 1), ate:h }; case 'Mês passado': return { de:new Date(y, m - 1, 1), ate:new Date(y, m, 0) }; case 'Últimos 30 dias': return { de:addDays(-29), ate:h }; case 'Últimos 90 dias': return { de:addDays(-89), ate:h }; case 'Este ano': return { de:new Date(y, 0, 1), ate:h };
+  case 'Escolher datas': { let a = f.de ? paraDia(f.de) : null, b = f.ate ? paraDia(f.ate) : null; if (!a && !b) return null; if (!b || b > h) b = h; if (!a) a = new Date(b.getFullYear(), 0, 1); return a > b ? { de:b, ate:a } : { de:a, ate:b }; } } return null; }
+const dashAtivo = () => { const f = dashF(); return !!dashRange() || f.cc !== 'Todas' || f.posse !== 'Todas' || f.sit !== 'Todas'; };
+const dashTxt = () => { const f = dashF(), r = dashRange(); return [['Período', r ? fmt(r.de) + ' a ' + fmt(r.ate) : 'Padrão de cada quadro'], ['Filial', FIL], ['Área (centro de custo)', f.cc], ['Propriedade', f.posse], ['Situação do veículo', f.sit]]; };
+function comDash(fn) {
+  if (!dashAtivo()) return fn();
+  const f = dashF(), r = dashRange(), K = Object.keys(FARR), bk = K.map(k => [k, FARR[k].slice(), HID[k].slice()]), so = (k, t) => { const a = FARR[k], x = a.filter(t); a.length = 0; for (const i of x) a.push(i); };
+  try {
+    if (f.cc !== 'Todas' || f.posse !== 'Todas' || f.sit !== 'Todas') {
+      const vOk = v => (f.cc === 'Todas' || areaDe(v) === f.cc) && (f.posse === 'Todas' || v.posse === f.posse) && (f.sit === 'Todas' || v.status === f.sit), V = VEH.filter(vOk), vs = new Set(V.map(v => v.placa)), mot = new Set(V.map(v => v.condutorId).filter(Boolean)), frota = f.posse !== 'Todas' || f.sit !== 'Todas';
+      const C = COND.filter(c => mot.has(c.id) || (!frota && areaCond(c) === f.cc)), cs = new Set(C.map(c => c.id)), todos = new Set([...VEH, ...HID.VEH].map(v => v.placa));
+      HID.VEH.push(...VEH.filter(v => !vs.has(v.placa))); HID.COND.push(...COND.filter(c => !cs.has(c.id)));
+      so('VEH', v => vs.has(v.placa)); so('COND', c => cs.has(c.id)); so('CARR', () => false); so('DOCS', d => d.dono === 'veiculo' ? vs.has(d.ref) : d.dono === 'condutor' && cs.has(d.ref));
+      ['MULTAS', 'CHECK', 'MANUT', 'OCORR', 'USO', 'KMDIA'].forEach(k => so(k, x => vs.has(x.placa))); so('ABAST', x => vs.has(x.placa) || (!frota && !todos.has(x.placa) && cs.has(x.condutorId)));
+    }
+    if (r) { const s = {}; VEH.forEach(v => { s[v.placa] = saudeVeic(v.placa); }); DCACHE = { prazos:prazos(), hello:dashHello(), avisos:avisosCard(), saude:s }; DASHP = r; const fim = new Date(r.ate); fim.setHours(23, 59, 59); const em = d => d && d >= r.de && d <= fim;
+      ['MULTAS', 'CHECK', 'OCORR'].forEach(k => so(k, x => em(x.data))); so('MANUT', m => em(m.status === 'Concluída' ? m.data : m.prevista || m.data)); so('USO', u => !u.retorno || em(u.saida)); }
+    return fn();
+  } finally { DASHP = null; DCACHE = null; bk.forEach(([k, a, h]) => { FARR[k].length = 0; for (const x of a) FARR[k].push(x); HID[k].length = 0; for (const x of h) HID[k].push(x); }); }
+}
+function dashBarra() { const f = dashF(), sel = (k, l, ops, v) => `<label class="field"><span>${l}</span><select data-dash="${k}">${optL(ops, v === undefined ? f[k] : v)}</select></label>`, d = (k, l) => `<label class="field"><span>${l}</span><input class="plain" type="date" data-dash="${k}" value="${esc(f[k])}" max="${iso(TODAY)}"></label>`;
+  return `<section class="card dash-f" aria-label="Filtros do dashboard"><div class="dash-g">${sel('per', 'Período', DASH_PER)}${f.per === 'Escolher datas' ? d('de', 'De') + d('ate', 'Até') : ''}${FILIAIS.length > 1 ? sel('fil', 'Filial', ['Todas', ...FILIAIS], FIL) : ''}${sel('cc', 'Área (centro de custo)', ['Todas', ...DASHCC])}${sel('posse', 'Propriedade', ['Todas', 'Próprio', 'Alugado'])}${sel('sit', 'Situação do veículo', ['Todas', ...VEIC_ST])}</div>
+    ${dashAtivo() || FIL !== 'Todas' ? `<div class="dash-on"><span>${num(VEH.length)} veículo${VEH.length === 1 ? '' : 's'} e ${num(COND.length)} condutor${COND.length === 1 ? '' : 'es'} neste filtro. ${dashRange() ? 'Documentos, contratos e saúde são sempre de hoje.' : ''}</span><button class="btn sm" data-act="dash-limpar">Limpar filtros</button></div>` : ''}</section>`; }
+let DASHCC = [];
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.dash; if (!k) return; if (k === 'fil') { setFilial(e.target.value); return; } dashF()[k] = e.target.value; rerenderKeepScroll(); });
+/* totais por área ou por filial no período do filtro (sem filtro: o ano atual) */
+function resumoPor(quem, quemC) { const r = DASHP || { de:new Date(TODAY.getFullYear(), 0, 1), ate:new Date(TODAY) }, fim = new Date(r.ate); fim.setHours(23, 59, 59); const em = d => d && d >= r.de && d <= fim, g = {}, G = k => g[k] || (g[k] = { k, v:0, c:0, nm:0, vm:0, nman:0, man:0, com:0, loc:0 }), P = p => { const v = vehBy(p); return v ? quem(v) : null; };
+  VEH.forEach(v => { const x = G(quem(v)); x.v++; if (v.posse === 'Alugado') x.loc += v.locacao || 0; }); COND.forEach(c => { G(quemC(c)).c++; }); MULTAS.filter(m => em(m.data)).forEach(m => { const x = G(P(m.placa) || SEM_AREA); x.nm++; x.vm += m.valor || 0; }); MANUT.filter(m => m.status === 'Concluída' && em(m.data)).forEach(m => { const x = G(P(m.placa) || SEM_AREA); x.nman++; x.man += m.custo || 0; });
+  ABAST.filter(a => em(a.data)).forEach(a => { G(P(a.placa) || (a.condutorId ? quemC(condBy(a.condutorId)) : SEM_AREA)).com += a.valor || 0; }); const cc = dashF().cc; return { r, l:Object.values(g).filter(x => quem !== areaDe || cc === 'Todas' || x.k === cc).sort((a, b) => (b.man + b.com + b.vm) - (a.man + a.com + a.vm) || b.v - a.v) }; }
+const RES_DEFS = n => [D(n, 'txt', 30, x => x.k), D('Veículos', 'int', 10, x => x.v), D('Condutores', 'int', 11, x => x.c), D('Multas', 'int', 9, x => x.nm), D('Valor das multas', 'brl', 16, x => arred(x.vm)), D('Manutenções concluídas', 'int', 14, x => x.nman), D('Custo de manutenção', 'brl', 18, x => arred(x.man)), D('Combustível', 'brl', 16, x => arred(x.com)), D('Locação por mês', 'brl', 16, x => arred(x.loc)), D('Total no período (sem locação)', 'brl', 20, x => arred(x.vm + x.man + x.com))];
+const totLinha = (t, rot) => { if (t.rows.length) t.rows.push(t.cols.map((c, i) => i ? (typeof t.rows[0][i] === 'number' ? arred(t.rows.reduce((s, r) => s + (r[i] || 0), 0)) : '') : rot || 'Total')); return t; };
+function dashAreaCard() { const { r, l } = resumoPor(areaDe, areaCond), t = '—'; return `<section class="card" style="margin-top:18px"><h2>Resumo por área</h2><p class="sub">Centro de custo do veículo ou, se ele não tiver, o do condutor · ${fmt(r.de)} a ${fmt(r.ate)}</p>${table([{ h:'Área', f:x => `<b>${esc(x.k)}</b>` }, { h:'Veículos', a:'r num', f:x => x.v || t }, { h:'Condutores', a:'r num', f:x => x.c || t }, { h:'Multas', a:'r num', f:x => x.nm ? brl(x.vm) + `<small>${x.nm} multa${x.nm === 1 ? '' : 's'}</small>` : t }, { h:'Manutenção', a:'r num', f:x => x.man ? brl(x.man) : t }, { h:'Combustível', a:'r num', f:x => x.com ? brl(x.com) : t }, { h:'Total', a:'r num', f:x => { const s = x.vm + x.man + x.com; return s ? `<b>${brl(s)}</b>` : t; } }], l.slice(0, 10), null, 'Nada neste filtro.')}${l.length > 10 ? `<p class="sub" style="margin:10px 0 0">Mostrando 10 de ${l.length} áreas. O Excel traz todas.</p>` : ''}</section>`; }
+/* cada área do dashboard vira uma ou mais abas do Excel */
+const DASH_X = {
+  indicadores:['Indicadores', () => { const al = alertasAtivos(), mp = MULTAS.filter(m => m.status === 'Pendente'), mn = MANUT.filter(m => m.status !== 'Concluída'), ck = DASHP ? CHECK : CHECK.filter(c => c.data.getMonth() === TODAY.getMonth() && c.data.getFullYear() === TODAY.getFullYear()), p = combPer(), C = combDados(p.de, p.ate, 'Veículos'), n = (l, s) => l.filter(v => v.status === s).length, neg = MANUT.filter(m => m.valorIni);
+    return [{ nome:'Indicadores', cols:[{ h:'Indicador', k:'txt', w:38 }, { h:'Quantidade', k:'int', w:13 }, { h:'Valor', k:'brl', w:16 }, { h:'Detalhe', k:'txt', w:52 }], rows:[['Veículos cadastrados', VEH.length, '', `${n(VEH, 'Ativo')} ativos, ${n(VEH, 'Em manutenção')} em manutenção, ${n(VEH, 'Reserva')} reserva, ${n(VEH, 'Inativo')} inativos`], ['Condutores ativos', n(COND, 'Ativo'), '', `de ${COND.length} cadastrados`], ['Documentos vencidos', DOCS.filter(d => diffDays(d.venc) < 0).length, '', 'na data de hoje'], ['Prazos a vencer (em alerta)', al.filter(x => x.dias >= 0).length, '', 'na data de hoje'],
+      ['Multas', MULTAS.length, arred(somaBrl(MULTAS, m => m.valor)), DASHP ? 'no período' : 'todo o histórico'], ['Multas pendentes', mp.length, arred(somaBrl(mp, m => m.valor)), ''], ['Manutenções pendentes', mn.length, arred(somaBrl(mn, m => m.custo || 0)), `${mn.filter(m => m.status === 'Atrasada').length} atrasadas`], ['Economia negociada em orçamentos', neg.length, arred(neg.reduce((s, m) => s + economia(m), 0)), 'orçamentos com valor inicial'], ['Checklists', ck.length, '', `${ck.filter(c => c.resultado !== 'Conforme').length} com pendências, ${DASHP ? 'no período' : 'neste mês'}`],
+      ['Veículos em uso agora', USO.filter(u => !u.retorno).length, '', ''], ['Km rodados', Math.round(C.km), '', `${fmt(p.de)} a ${fmt(p.ate)}`], ['Abastecimentos', C.n, arred(C.val), `${n1(C.lit)} litros, ${fmt(p.de)} a ${fmt(p.ate)}`], ['Abastecido no fim de semana', C.nF, arred(C.valF), ''], ['Locação mensal contratada', VEH.filter(v => v.posse === 'Alugado').length, arred(somaBrl(VEH.filter(v => v.posse === 'Alugado'), v => v.locacao || 0)), 'veículos alugados']] }]; }],
+  areas:['Resumo por área', () => [{ nome:'Por área', ...totLinha(tabX(RES_DEFS('Área'), resumoPor(areaDe, areaCond).l)) }]],
+  filial:['Frota por filial', () => [{ nome:'Por filial', ...totLinha(tabX(RES_DEFS('Filial'), resumoPor(filDe, filDe).l)) }, { nome:'Filial e situação', ...totLinha(tabX([D('Filial', 'txt', 20, f => f), ...VEIC_ST.map(s => D(s, 'int', 15, f => VEH.filter(v => filDe(v) === f && v.status === s).length)), D('Total', 'int', 10, f => VEH.filter(v => filDe(v) === f).length)], filsCom(VEH))) }]],
+  veiculos:['Veículos e saúde', () => [{ nome:'Veículos', ...tabX([D('Placa', 'txt', 10, v => v.placa), D('Veículo', 'txt', 28, modeloV), D('Tipo', 'txt', 12, v => v.tipo), D('Ano', 'int', 8, v => +v.ano || ''), D('Filial', 'txt', 14, filDe), D('Área', 'txt', 24, areaDe), D('Condutor', 'txt', 30, v => nomeCond(v.condutorId)), D('Situação', 'txt', 15, v => v.status), D('Propriedade', 'txt', 12, v => v.posse), D('Km', 'int', 11, v => v.km), D('Nota de saúde', 'int', 10, v => saudeVeic(v.placa).total), D('Documentos', 'txt', 18, v => { const w = worstDoc('veiculo', v.placa); return w ? sitDoc(w) : 'Sem documentos'; }), D('Multas pendentes', 'int', 10, v => MULTAS.filter(m => m.placa === v.placa && m.status === 'Pendente').length)], [...VEH].sort((a, b) => saudeVeic(a.placa).total - saudeVeic(b.placa).total)) }]],
+  condutores:['Condutores', () => [{ nome:'Condutores', ...tabX([D('Nome', 'txt', 34, c => c.nome), D('Matrícula', 'txt', 12, c => c.matricula), D('Cargo', 'txt', 24, c => c.cargo), D('Filial', 'txt', 14, filDe), D('Área', 'txt', 24, areaCond), D('Situação', 'txt', 12, c => c.status), D('Veículo atual', 'txt', 14, c => VEH.filter(v => v.condutorId === c.id).map(v => v.placa).join(', ')), D('Validade da CNH', 'data', 14, c => temData(c.cnhVenc) ? c.cnhVenc : null), D('Multas', 'int', 9, c => MULTAS.filter(m => m.condutorId === c.id).length), D('Valor das multas', 'brl', 15, c => arred(somaBrl(MULTAS.filter(m => m.condutorId === c.id), m => m.valor)))], COND) }]],
+  locacao:['Frota própria e alugada', () => { const al = VEH.filter(v => v.posse === 'Alugado'), L = [...new Set(al.map(v => v.locadora || '—'))]; return [{ nome:'Alugados', ...tabX([D('Placa', 'txt', 10, v => v.placa), D('Veículo', 'txt', 28, modeloV), D('Locadora', 'txt', 18, v => v.locadora), D('Locação mensal', 'brl', 15, v => v.locacao), D('Início', 'data', 12, v => v.locIni), D('Fim', 'data', 12, v => v.locFim), D('Dias para vencer', 'int', 11, v => v.locFim ? diffDays(v.locFim) : ''), D('Filial', 'txt', 14, filDe), D('Área', 'txt', 24, areaDe)], al) }, { nome:'Por locadora', ...totLinha(tabX([D('Locadora', 'txt', 22, l => l), D('Veículos', 'int', 10, l => al.filter(v => (v.locadora || '—') === l).length), D('Valor mensal', 'brl', 16, l => arred(somaBrl(al.filter(v => (v.locadora || '—') === l), v => v.locacao || 0)))], L)) }]; }],
+  comb:['Km e combustível', () => { const p = combPer(), fim = new Date(p.ate); fim.setHours(23, 59, 59); const df = c => [D(c ? 'Colaborador' : 'Placa', 'txt', c ? 34 : 11, e => combNome(e, c)), D(c ? 'Veículos usados' : 'Veículo', 'txt', 28, e => c ? [...e.pl].join(', ') : (vehBy(e.k) || {}).modelo || ''), D('Km', 'int', 10, e => Math.round(e.km)), D('Km fim de semana', 'int', 12, e => Math.round(e.kmF)), D('Abastecimentos', 'int', 14, e => e.n), D('Litros', 'txt', 10, e => arred(e.lit)), D('Combustível', 'brl', 14, e => arred(e.val)), D('Abastecido fim de semana', 'brl', 16, e => arred(e.valF)), D('R$ por km', 'brl', 11, e => e.rkm ? arred(e.rkm) : ''), D('km por litro', 'txt', 11, e => e.kml ? Math.round(e.kml * 10) / 10 : ''), D('Avaliação', 'txt', 16, e => e.why.length ? 'Verificar' : !e.km || !e.val ? 'Dados incompletos' : 'Plausível'), D('Motivos', 'txt', 80, e => e.why.join('; '))], V = combDados(p.de, p.ate, 'Veículos'), C = combDados(p.de, p.ate, 'Colaboradores');
+    return [{ nome:'Combustível por veículo', ...tabX(df(false), V.L) }, { nome:'Combustível por colaborador', ...tabX(df(true), C.L) }, { nome:'Km e gasto por dia', cols:[{ h:'Data', k:'data', w:12 }, { h:'Dia', k:'txt', w:16 }, { h:'Km', k:'int', w:10 }, { h:'Combustível', k:'brl', w:14 }], rows:Object.keys(V.dias).map(t => [isoD(t), isoD(t).toLocaleDateString('pt-BR', { weekday:'long' }), Math.round(V.dias[t].km), arred(V.dias[t].val)]) },
+      { nome:'Abastecimentos', ...tabX([D('Data', 'data', 12, x => x.data), D('Hora', 'txt', 8, x => x.hora), D('Placa', 'txt', 10, x => x.placa), D('Condutor', 'txt', 32, x => x.condutorId ? nomeCond(x.condutorId) : x.mot || ''), D('Posto', 'txt', 32, x => x.posto), D('Combustível', 'txt', 18, x => x.comb), D('Litros', 'txt', 9, x => x.litros), D('Valor', 'brl', 12, x => x.valor), D('Hodômetro', 'int', 11, x => x.km || ''), D('Km rodados', 'int', 11, x => x.kmR && kmOk(x) ? x.kmR : '')], ABAST.filter(x => x.data >= p.de && x.data <= fim).sort((a, b) => b.data - a.data)) }]; }],
+  prazos:['Prazos e alertas', () => [{ nome:'Prazos e alertas', ...tabX([D('Vencimento', 'data', 12, x => x.venc), D('Dias', 'int', 8, x => x.dias), D('Situação', 'txt', 12, x => x.dias < 0 ? 'Vencido' : 'A vencer'), D('Tipo', 'txt', 20, x => x.tipo), D('Documento ou serviço', 'txt', 40, x => x.titulo), D('Responsável', 'txt', 40, x => x.quem), D('Placa', 'txt', 10, x => x.placa), D('Condutor', 'txt', 30, x => x.condNome)], alertasAtivos()) }]],
+  multas:['Multas', () => { const M = {}; MULTAS.forEach(m => { const k = m.data.getFullYear() * 12 + m.data.getMonth(); (M[k] = M[k] || []).push(m); }); return [{ nome:'Multas', ...tabX(MULTA_DEFS, [...MULTAS].sort((a, b) => b.data - a.data)) }, { nome:'Multas por mês', ...tabX([D('Mês', 'txt', 20, k => MESES[k % 12] + ' de ' + Math.floor(k / 12)), D('Multas', 'int', 9, k => M[k].length), D('Valor', 'brl', 14, k => arred(somaBrl(M[k], m => m.valor))), D('Pendentes', 'int', 11, k => M[k].filter(m => m.status === 'Pendente').length)], Object.keys(M).map(Number).sort((a, b) => a - b)) }]; }],
+  checklists:['Checklists', () => [{ nome:'Checklists', ...tabX(CK_DEFS, [...CHECK].sort((a, b) => b.data - a.data)) }]],
+  manut:['Manutenções', () => [{ nome:'Manutenções', ...tabX([...MAN_DEFS, D('Valor inicial', 'brl', 14, m => m.valorIni || ''), D('Economia', 'brl', 13, m => m.valorIni ? economia(m) : ''), D('Observação', 'txt', 44, m => m.obs || '')], [...MANUT].sort((a, b) => (b.prevista || b.data) - (a.prevista || a.data))) }]],
+  uso:['Uso da frota', () => [{ nome:'Uso da frota', ...tabX([D('Placa', 'txt', 10, u => u.placa), D('Condutor', 'txt', 32, u => nomeCond(u.condutorId)), D('Saída', 'data', 12, u => u.saida), D('Hora da saída', 'txt', 10, u => u.hSaida), D('Retorno', 'data', 12, u => u.retorno), D('Hora do retorno', 'txt', 10, u => u.hRet || ''), D('Destino', 'txt', 32, u => u.destino), D('Km rodados', 'int', 11, u => u.retorno ? kmRod(u) : ''), D('Situação', 'txt', 12, u => u.retorno ? 'Devolvido' : 'Em uso')], USO) }]],
+  ocorr:['Ocorrências e avisos', () => [{ nome:'Ocorrências e avisos', ...tabX([...OC_DEFS, D('Origem', 'txt', 14, o => o.origem === 'condutor' ? 'Condutor' : 'Gestão'), D('Visto', 'txt', 8, o => o.origem === 'condutor' ? (o.visto ? 'Sim' : 'Não') : '')], [...OCORR].sort((a, b) => b.data - a.data)) }]]
+};
+const dashAbas = ids => comDash(() => [{ nome:'Filtros usados', cols:[{ h:'Filtro', k:'txt', w:28 }, { h:'Valor', k:'txt', w:44 }], rows:[...dashTxt(), ['Gerado em', new Date().toLocaleString('pt-BR')], ['Observação', 'Documentos, contratos e saúde são sempre da data de hoje.']] }, ...ids.flatMap(i => DASH_X[i][1]())]);
+const DASH_T = { 'Saúde da frota':'veiculos', 'Veículos que pedem atenção':'veiculos', 'Frota própria e alugada':'locacao', 'Locação por locadora':'locacao', 'Em uso agora':'uso', 'Últimas devoluções':'uso', 'Prazos por faixa de vencimento':'prazos', 'Multas nos últimos 6 meses':'multas', 'Multas por mês':'multas', 'Frota por filial':'filial', 'Checklists por semana':'checklists', 'Atenção imediata':'prazos', 'Manutenções pendentes':'manut', 'Km rodado × combustível':'comb', 'Resumo por área':'areas', 'Avisos dos condutores':'ocorr' };
+const dashBotoes = h => Object.keys(DASH_T).reduce((s, t) => s.replace(`<h2>${t}</h2>`, `<h2>${t}<button class="btn sm exp-btn dash-x" data-act="exp" data-k="dash-area" data-f="xlsx" data-a="${DASH_T[t]}" title="Baixar em Excel" aria-label="Baixar ${t} em Excel">${ico('down')}Excel</button></h2>`), h);
 
 /* ----- relatórios ----- */
 let RELST = null;
@@ -3087,6 +3162,9 @@ function salvarExtra(f, d) {
    Cada tela exporta o que faz sentido para ela (veja EXPS).
    ===================================================================== */
 let DL = null;
+/* no site publicado (fora do Claude) o próprio navegador baixa o arquivo */
+const DL_NAV = { save:({ filename, data }) => { const u = URL.createObjectURL(data), a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return Promise.resolve({ status:'ok' }); } };
+if (!(window.claude && window.claude.use)) document.body.classList.add('can-dl');
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; if (d) document.body.classList.add('can-dl'); }).catch(() => {}); } catch (_) {}
 
 /* ---------- ZIP (sem compressão) e XLSX ---------- */
@@ -3357,12 +3435,14 @@ const EXPS = {
       blocos:[{ t:'kv', cols:3, itens:[['Data', fmt(k.data)], ['Veículo', `${k.placa} · ${modeloV(v)}`], ['Condutor', c.nome], ['Tipo', k.tipo], ['Quilometragem', k.km ? num(k.km) + ' km' : '—'], ['Horário', k.hora || '—'], ['Combustível', k.comb || '—'], ['Resultado', k.resultado]] },
         { t:'tab', ...tabX(idef, ckItens(k)) }, { t:'txt', titulo:'Observações', texto:k.obs || 'Sem observações.' }, { t:'ass', rot:['Condutor', 'Responsável pela frota'] }] } };
   },
-  'dash'() {
+  'dash-area'(id) { return { arquivo:'dashboard-' + slug(DASH_X[id][0]), xlsx:{ abas:dashAbas([id]) } }; },
+  'dash'() { const x = comDash(() => EXPS.dashPdf()); x.arquivo = 'dashboard-frota'; x.pdf.sub += dashAtivo() || FIL !== 'Todas' ? ' · ' + dashTxt().filter(t => !/^(Todas|Padrão)/.test(t[1])).map(t => t.join(': ')).join(' · ') : ''; x.xlsx = { abas:dashAbas(Object.keys(DASH_X)) }; return x; },
+  dashPdf() {
     const al = alertasAtivos(), mp = MULTAS.filter(m => m.status === 'Pendente'), manP = MANUT.filter(m => m.status !== 'Concluída');
-    const ckMes = CHECK.filter(c => c.data.getMonth() === TODAY.getMonth() && c.data.getFullYear() === TODAY.getFullYear());
+    const ckMes = DASHP ? CHECK : CHECK.filter(c => c.data.getMonth() === TODAY.getMonth() && c.data.getFullYear() === TODAY.getFullYear());
     return { arquivo:'resumo-frota', pdf:{ titulo:'Resumo da frota', sub:'Situação em ' + fmt(TODAY), orient:'p', rodape:'Resumo da frota',
       blocos:[{ t:'kv', cols:3, itens:[['Veículos cadastrados', `${VEH.length} (${VEH.filter(v => v.status === 'Ativo').length} ativos, ${VEH.filter(v => v.status === 'Em manutenção').length} em manutenção)`], ['Condutores ativos', `${COND.filter(c => c.status === 'Ativo').length} de ${COND.length}`],
-          ['Documentos vencidos', String(DOCS.filter(d => diffDays(d.venc) < 0).length)], ['Documentos em alerta', String(al.filter(p => p.dias >= 0).length)], ['Multas pendentes', `${mp.length} · ${brl(somaBrl(mp, m => m.valor))}`], ['Manutenções pendentes', `${manP.length} (${manP.filter(m => m.status === 'Atrasada').length} atrasadas)`], ['Checklists no mês', `${ckMes.length} (${ckMes.filter(c => c.resultado !== 'Conforme').length} com pendências)`]] },
+          ['Documentos vencidos', String(DOCS.filter(d => diffDays(d.venc) < 0).length)], ['Documentos em alerta', String(al.filter(p => p.dias >= 0).length)], ['Multas pendentes', `${mp.length} · ${brl(somaBrl(mp, m => m.valor))}`], ['Manutenções pendentes', `${manP.length} (${manP.filter(m => m.status === 'Atrasada').length} atrasadas)`], [DASHP ? 'Checklists no período' : 'Checklists no mês', `${ckMes.length} (${ckMes.filter(c => c.resultado !== 'Conforme').length} com pendências)`]] },
         { t:'tab', titulo:'Documentos vencidos e a vencer', vazio:'Nenhum documento em alerta.', cols:[{ h:'Vencimento', k:'data', w:11 }, { h:'Dias', k:'int', w:6 }, { h:'Documento', k:'txt', w:24 }, { h:'Responsável', k:'txt', w:34 }], rows:al.slice(0, 25).map(p => [p.venc, p.dias, p.titulo, p.quem]) },
         ...(al.length > 25 ? [{ t:'txt', texto:`Mostrando os 25 mais urgentes de ${al.length}. A lista completa está em Alertas.` }] : []),
         { t:'tab', titulo:'Multas pendentes', vazio:'Nenhuma multa pendente.', ...tabX(MULTA_DEFS, mp.sort((a, b) => b.data - a.data).slice(0, 15), ['Auto', 'Data', 'Placa', 'Condutor', 'Valor']) },
@@ -3379,12 +3459,13 @@ const EXPS = {
 };
 const expBtns = (k, a, formatos) => (formatos || ['xlsx', 'pdf']).map(f => `<button class="btn exp-btn" data-act="exp" data-k="${k}" data-f="${f}"${a ? ` data-a="${esc(a)}"` : ''}>${f === 'xlsx' ? ico('down') + 'Excel' : ico('file') + 'Imprimir (PDF)'}</button>`).join('');
 async function exportar(k, f, a) {
-  if (!DL) { try { DL = await window.claude.use('downloads'); } catch (_) {} }
+  if (!DL && window.claude && window.claude.use) { try { DL = await window.claude.use('downloads'); } catch (_) {} }
+  if (!DL) DL = DL_NAV;
   if (!DL) { toast('O download não está disponível neste ambiente.'); return; }
   let spec; try { spec = EXPS[k](a); } catch (e) { toast('Não foi possível montar o arquivo: ' + e.message); return; }
   const nome = spec.arquivo + '_' + iso(TODAY) + (f === 'xlsx' ? '.xlsx' : '.pdf');
   try { const blob = f === 'xlsx' ? xlsxBlob(spec.xlsx.abas) : pdfBlob(spec.pdf); const r = await DL.save({ filename:nome, data:blob });
-    toast(f === 'pdf' ? 'PDF salvo. Abra e use Imprimir.' : 'Planilha Excel salva.'); window.__ultimoExport = { nome, status:r && r.status }; }
+    toast(f === 'pdf' ? 'PDF baixado. Abra e use Imprimir.' : 'Planilha Excel baixada.'); window.__ultimoExport = { nome, status:r && r.status }; }
   catch (e) { if (e && e.code === 'declined') return; toast('Não foi possível salvar: ' + ((e && e.message) || e)); }
 }
 
@@ -3415,6 +3496,7 @@ document.addEventListener('click', e => {
     else if (k === 'av-ver') { const o = OCORR.find(x => x.id === a.dataset.id); if (o) openModal(`<h2>${esc(o.tipo)}</h2><p style="margin:-6px 0 12px;color:var(--ink-2)">${esc(o.placa)} · ${esc(condBy(o.condutorId).nome)} · ${fmt(o.data)}</p><p>${esc(o.desc).replace(/\n/g, '<br>')}</p>${(o.anexos || []).length ? `<p>${o.anexos.map(i => arqBtn(i, ARQ[i] && ARQ[i].name, 'Ver anexo')).join(' ')}</p>` : ''}<div class="modal-actions"><button class="btn primary" data-act="close-modal">Fechar</button></div>`); }
     else if (k === 'av-visto') { const o = (a.dataset.t === 'CHECK' ? CHECK : OCORR).find(x => x.id === a.dataset.id); if (o) { o.visto = true; toast('Marcado como visto.'); rerenderKeepScroll(); } }
     else if (k === 'man-ver') modalVerMan(a.dataset.id);
+    else if (k === 'dash-limpar') { F.dash = null; if (FIL !== 'Todas') setFilial('Todas'); else rerenderKeepScroll(); }
     else if (/^(ab-|fil-org)/.test(k)) combAcao(k, a);
     else if (k === 'man-edit') modalEditMan(a.dataset.id);
     else if (k === 'man-rm') modalExcluirMan(a.dataset.id);

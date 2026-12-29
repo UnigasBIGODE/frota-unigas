@@ -1,0 +1,17 @@
+{
+  "name": "Frota Unigás",
+  "short_name": "Frota Unigás",
+  "description": "Gestão de frota da Unigás: veículos, checklists, documentos, multas e manutenções.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a80000",
+  "theme_color": "#a80000",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

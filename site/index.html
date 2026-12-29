@@ -516,7 +516,8 @@ table.rt tbody tr[data-go]:hover td:first-child{box-shadow:inset 3px 0 0 var(--a
 .back + .card::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(228,22,15,.08),transparent 70%);pointer-events:none}
 .back{transition:transform .2s var(--ease),color .2s}.back:hover{transform:translateX(-4px);color:var(--accent-ink);text-decoration:none}
 .plate{box-shadow:0 8px 18px -8px rgba(15,27,45,.45);transition:transform .3s var(--ease)}
-.plate:hover{transform:rotate(-2deg) scale(1.04)}
+@media(hover:hover) and (pointer:fine){.plate:hover{transform:rotate(-2deg) scale(1.04)}}
+.plate{flex:none;max-width:none}.plate b{white-space:nowrap;text-align:center}.ch-v>div{min-width:0;overflow-wrap:anywhere}
 .meta dt{display:flex;align-items:center;gap:6px}
 .meta dd{font-weight:600}
 dl.kv dd{font-weight:600}
